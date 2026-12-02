@@ -1174,6 +1174,26 @@ function updatePropertiesPanel() {
         uiUpdate();
         return;
       }
+      if (key === "cornerRadius") {
+        // 角丸は 0 未満にしない。パネルは作り直さず（フォーカス維持）、
+        // 角丸で変わる幅・高さの表示だけその場で追従させる
+        let mm = quantizeMmForUnitMode(parseFloat(inp.value));
+        if (isNaN(mm)) return;
+        if (mm < 0) mm = 0;
+        inp.value = fmtNum(mm);
+        updateShape(sid, { cornerRadius: mmToReal(mm) });
+        const r = findShapeById(sid);
+        const page = getCurrentPage();
+        const bb = r ? getShapeBBox(r.shape, page.scale) : null;
+        if (bb) {
+          const wInp = c.querySelector('[data-key="path-w"]');
+          if (wInp) wInp.value = fmtNum(paperDistToMM(bb.w, page.scale));
+          const hInp = c.querySelector('[data-key="path-h"]');
+          if (hInp) hInp.value = fmtNum(paperDistToMM(bb.h, page.scale));
+        }
+        render();
+        return;
+      }
       if (key === "circle-diameter") {
         const newVal = quantizeMmForUnitMode(parseFloat(inp.value));
         if (isNaN(newVal) || newVal <= 0) return;
@@ -1222,8 +1242,7 @@ function updatePropertiesPanel() {
       }
       render();
       // role 切り替えは条件付きフィールド（切り込み幅）の表示を更新するため再描画
-      // 角丸は bbox（幅・高さ表示）も変わるので再描画
-      if (key === "role" || key === "cornerRadius") uiUpdate();
+      if (key === "role") uiUpdate();
     });
   });
   c.querySelectorAll("[data-rx-toggle]").forEach((btn) => {
