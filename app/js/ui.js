@@ -14,6 +14,7 @@ const TOOL_INFO = {
   select: "SELECT",
   line: "LINE",
   rect: "RECT",
+  triangle: "TRIANGLE",
   circle: "CIRCLE",
   text: "TEXT",
   dimension: "DIM",
@@ -1221,7 +1222,8 @@ function updatePropertiesPanel() {
       }
       render();
       // role 切り替えは条件付きフィールド（切り込み幅）の表示を更新するため再描画
-      if (key === "role") uiUpdate();
+      // 角丸は bbox（幅・高さ表示）も変わるので再描画
+      if (key === "role" || key === "cornerRadius") uiUpdate();
     });
   });
   c.querySelectorAll("[data-rx-toggle]").forEach((btn) => {
@@ -1900,6 +1902,10 @@ function buildPropsHTML(s) {
     const hMM = bb ? fmtNum(paperDistToMM(bb.h, getCurrentPage().scale)) : "0";
     geometry.push(pRowUnit(t("props.widthMm"), "path-w", wMM, "mm"));
     geometry.push(pRowUnit(t("props.heightMm"), "path-h", hMM, "mm"));
+    // 角丸: 元の尖った輪郭（cornerSrc）から作り直すので何度でも変更・0 で元に戻せる
+    geometry.push(
+      `<div class="prop-row"><label>${stripUnitLabel(t("props.cornerRadius"), "mm")}</label><div class="prop-unit-field"><input type="number" step="0.1" min="0" data-key="cornerRadius" data-unit="mm" value="${fmtNum(realToMM(getPathCornerRadius(s)))}"><span class="prop-unit-suffix">mm</span></div></div>`,
+    );
   } else if (s.type === "bezier") {
     const bb = bezierBBox(s, { numerator: 1, denominator: 1 });
     const wMM = bb ? fmtNum(realToMM(bb.w)) : "0";
@@ -2453,6 +2459,8 @@ function bindKeyShortcuts() {
       L: "line",
       r: "rect",
       R: "rect",
+      y: "triangle",
+      Y: "triangle",
       c: "circle",
       C: "circle",
       t: "text",
@@ -2554,6 +2562,16 @@ function bindKeyShortcuts() {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
     };
+    // ペン編集モードでアンカー選択中なら、図形ではなくアンカーを動かす
+    if (arrowMap[e.key] && _bezierEditId && _bezierSelNodes.size) {
+      e.preventDefault();
+      const step = e.shiftKey ? 100 : 10;
+      const [dx, dy] = arrowMap[e.key].map((v) => v * step);
+      nudgeSelectedBezierNodes(dx, dy);
+      render();
+      uiUpdate();
+      return;
+    }
     if (arrowMap[e.key] && getState().selectedShapeIds.length > 0) {
       e.preventDefault();
       const step = e.shiftKey ? 100 : 10;
@@ -3410,7 +3428,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const rp = paperToReal(pp.x, pp.y);
     if (tool === "bezier") {
       handleBezierDblClick(rp);
-    } else if (["rect", "circle", "line"].includes(tool)) {
+    } else if (["rect", "triangle", "circle", "line"].includes(tool)) {
       e.preventDefault();
       showSizePopover(tool, rp, e.clientX, e.clientY);
     } else if (tool === "select" || tool === "text") {

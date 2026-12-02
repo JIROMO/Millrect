@@ -298,6 +298,19 @@ function onMouseDown(e, svgEl) {
   // 選択ハンドルは現在の描画ツールより優先する。図形を描いた直後は
   // rect/circle/line ツールが継続しているため、ここで先に拾わないと
   // リサイズカーソルが出ていても新しい図形の描画が始まってしまう。
+  // ペンツールで開いたパスの端点をクリック → 続き描き。端点は選択枠の角ハンドルと
+  // 重なりやすいので、ハンドル判定より先に拾う。
+  if (
+    tool === "bezier" &&
+    !_bezierDraw &&
+    !e.altKey &&
+    typeof _findOpenBezierEndpoint === "function" &&
+    _findOpenBezierEndpoint(pp)
+  ) {
+    handleBezierDown(editRP, pp, e.shiftKey, e.altKey);
+    e.preventDefault();
+    return;
+  }
   if (e.target.closest("[data-handle]")) {
     handleSelDown(e, svgEl, pp, rp);
     e.preventDefault();
@@ -315,6 +328,7 @@ function onMouseDown(e, svgEl) {
     svgEl.style.cursor = "grabbing";
   } else if (tool === "line") _ds = { tool, sp: pp, sr: editRP };
   else if (tool === "rect") _ds = { tool, sp: pp, sr: editRP };
+  else if (tool === "triangle") _ds = { tool, sp: pp, sr: editRP };
   else if (tool === "circle") _ds = { tool, sp: pp, sr: editRP };
   else if (tool === "text") handleTextToolDown(e, editRP);
   else if (tool === "dimension") handleDimDown(pp, editRP);
@@ -402,7 +416,7 @@ function onMouseMove(e, svgEl) {
   let rp = paperToReal(pp.x, pp.y);
   const coordinateEdit =
     state.oneMmMode &&
-    (["line", "rect", "circle", "text", "dimension", "measure", "bezier"].includes(
+    (["line", "rect", "triangle", "circle", "text", "dimension", "measure", "bezier"].includes(
       tool,
     ) ||
       ["resize", "multi-resize", "vertex"].includes(_ds?.action) ||
@@ -560,7 +574,7 @@ function onMouseMove(e, svgEl) {
     }
     return;
   }
-  if (!["line", "rect", "circle"].includes(tool)) return;
+  if (!["line", "rect", "triangle", "circle"].includes(tool)) return;
   renderPreview(buildPreview(tool, _ds.sr, rp, e.shiftKey, e.altKey));
 }
 
@@ -897,6 +911,24 @@ function onKeyDown(e) {
   if (e.key === "Enter" && _bezierEditId) {
     e.preventDefault();
     exitBezierEditMode();
+    render();
+    uiUpdate();
+    return;
+  }
+  if ((e.key === "Delete" || e.key === "Backspace") && _bezierDraw) {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    e.preventDefault();
+    handleBezierKey(e);
+    return;
+  }
+  if (
+    (e.key === "Delete" || e.key === "Backspace") &&
+    _bezierEditId &&
+    _bezierSelNodes.size
+  ) {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    e.preventDefault();
+    deleteSelectedBezierNodes();
     render();
     uiUpdate();
     return;
@@ -2974,6 +3006,20 @@ function applyAngleSnap(sr, er) {
   };
 }
 
+// 三角形ツールのドラッグ範囲 → bbox。Shift で正三角形（幅基準、高さ = 幅·√3/2）。
+function _triangleDragGeometry(sr, er, shiftKey) {
+  let w = Math.abs(er.x - sr.x),
+    h = Math.abs(er.y - sr.y);
+  if (shiftKey) {
+    const side = Math.max(w, h / (Math.sqrt(3) / 2));
+    w = side;
+    h = (side * Math.sqrt(3)) / 2;
+  }
+  const x = er.x >= sr.x ? sr.x : sr.x - w;
+  const y = er.y >= sr.y ? sr.y : sr.y - h;
+  return { x, y, w, h };
+}
+
 function buildPreview(tool, sr, er, shiftKey, altKey = false) {
   if (tool === "line") {
     let ep = shiftKey ? applyAngleSnap(sr, er) : er;
@@ -3003,6 +3049,15 @@ function buildPreview(tool, sr, er, shiftKey, altKey = false) {
       y: Math.min(sr.y, sr.y + (er.y - sr.y > 0 ? h : -h)),
       width: w,
       height: h,
+      strokeWidth: "medium",
+    };
+  }
+  if (tool === "triangle") {
+    const g = _triangleDragGeometry(sr, er, shiftKey);
+    return {
+      id: "__p__",
+      type: "path",
+      contours: [[triangleRing(g.x, g.y, g.w, g.h)]],
       strokeWidth: "medium",
     };
   }
@@ -3079,6 +3134,18 @@ function commitShape(tool, sr, er, shiftKey, altKey = false) {
       fill: style.fill,
       strokeWidth: style.strokeWidth || "medium",
     });
+  } else if (tool === "triangle") {
+    const g = _triangleDragGeometry(sr, er, shiftKey);
+    if (g.w < MIN || g.h < MIN) return;
+    newId = genId("triangle");
+    addShape({
+      id: newId,
+      type: "path",
+      contours: [[triangleRing(g.x, g.y, g.w, g.h)]],
+      stroke: style.stroke,
+      fill: style.fill,
+      strokeWidth: style.strokeWidth || "medium",
+    });
   } else if (tool === "circle") {
     if (shiftKey && altKey) {
       const geometry = cornerCircleGeometry(sr, er);
@@ -3151,11 +3218,12 @@ function showSizePopover(tool, rp, clientX, clientY) {
   let fields = "";
   const titleKey = {
     rect: "sizePopover.title.rect",
+    triangle: "sizePopover.title.triangle",
     circle: "sizePopover.title.circle",
     line: "sizePopover.title.line",
   }[tool];
 
-  if (tool === "rect") {
+  if (tool === "rect" || tool === "triangle") {
     fields = `
       <label style="display:block;margin-bottom:8px">
         ${t("sizePopover.width")}<br>
@@ -3240,7 +3308,26 @@ function showSizePopover(tool, rp, clientX, clientY) {
     const style = _drawStyle();
     let newId = null;
 
-    if (tool === "rect") {
+    if (tool === "triangle") {
+      const w =
+        quantizeMmForUnitMode(
+          parseFloat(document.getElementById("mr-sp-w").value),
+        ) * MM;
+      const h =
+        quantizeMmForUnitMode(
+          parseFloat(document.getElementById("mr-sp-h").value),
+        ) * MM;
+      if (!isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) return;
+      newId = genId("triangle");
+      addShape({
+        id: newId,
+        type: "path",
+        contours: [[triangleRing(origin.x, origin.y, w, h)]],
+        stroke: style.stroke,
+        fill: style.fill,
+        strokeWidth: "medium",
+      });
+    } else if (tool === "rect") {
       const w =
         quantizeMmForUnitMode(
           parseFloat(document.getElementById("mr-sp-w").value),
@@ -3683,6 +3770,13 @@ function _buildShapeContextItems(ids) {
           _bezierEditId = shape.id;
         },
       });
+      if (shape.closed || (shape.nodes || []).length >= 3) {
+        items.push({
+          label: t(shape.closed ? "context.openPath" : "context.closePath"),
+          disabled: locked,
+          action: () => toggleBezierClosed(shape.id),
+        });
+      }
     } else if (shape.type === "rect" || shape.type === "path") {
       items.push({
         label: t("context.editPath"),

@@ -14,6 +14,9 @@ class MillrectLeftSidebar extends HTMLElement {
           <button class="tool-btn" data-tool="rect" data-i18n-title="tools.rect.title">
             <span class="tool-icon"><i data-lucide="square"></i></span>
           </button>
+          <button class="tool-btn" data-tool="triangle" data-i18n-title="tools.triangle.title">
+            <span class="tool-icon"><i data-lucide="triangle"></i></span>
+          </button>
           <button class="tool-btn" data-tool="circle" data-i18n-title="tools.circle.title">
             <span class="tool-icon"><i data-lucide="circle"></i></span>
           </button>

@@ -8,6 +8,7 @@ let _bezierDraw = null;
 
 let _bezierEditId = null; // shape ID in edit mode
 let _bezierDragH = null; // { nodeIdx, type:'anchor'|'h1'|'h2', origNodes }
+let _bezierSelNodes = new Set(); // edit mode: selected anchor indices
 
 // ── SVG path string ───────────────────────────────────────────
 function bezierPathToD(nodes, closed, scale) {
@@ -147,8 +148,57 @@ function _bezierAlignSnap(rp, pp) {
   return out;
 }
 
+// ペンツールで既存の開いたパスの端点をクリック → そのパスの続きを描く（Illustrator 互換）。
+// 先頭側の端点なら nodes を反転し、常に末尾から伸ばす。
+function _findOpenBezierEndpoint(pp) {
+  if (!pp) return null;
+  const page = getCurrentPage();
+  const zoom = getState().zoom;
+  const tol = 10 / zoom;
+  let best = null;
+  for (const layer of page.layers) {
+    if (layer.visible === false || layer.locked) continue;
+    for (const s of layer.shapes) {
+      if (s.type !== "bezier" || s.closed || s.locked || s.ghost) continue;
+      const nodes = s.nodes || [];
+      if (nodes.length < 2 || nodes.some((n, i) => i > 0 && n.break)) continue;
+      for (const [which, n] of [["start", nodes[0]], ["end", nodes[nodes.length - 1]]]) {
+        const d = Math.hypot(pp.x - realToPaper(n.x, page.scale), pp.y - realToPaper(n.y, page.scale));
+        if (d < tol && (!best || d < best.d)) best = { shape: s, which, d };
+      }
+    }
+  }
+  return best;
+}
+
+function _reverseBezierNodes(nodes) {
+  return nodes
+    .slice()
+    .reverse()
+    .map((n) => ({ ...n, h1: n.h2 ? { ...n.h2 } : null, h2: n.h1 ? { ...n.h1 } : null, break: undefined }));
+}
+
 function handleBezierDown(rp, pp, shiftKey, altKey) {
   if (!_bezierDraw) {
+    const hit = _findOpenBezierEndpoint(pp);
+    if (hit) {
+      let nodes = JSON.parse(JSON.stringify(hit.shape.nodes));
+      if (hit.which === "start") nodes = _reverseBezierNodes(nodes);
+      for (const n of nodes) delete n.break;
+      _bezierDraw = {
+        nodes,
+        continueId: hit.shape.id,
+        baseCount: nodes.length,
+        isDragging: false,
+        dragAlt: false,
+        cursorRP: { ...rp },
+        cursorPP: pp ? { ...pp } : null,
+      };
+      getState().selectedShapeIds = [hit.shape.id];
+      render();
+      renderBezierOverlay();
+      return;
+    }
     _bezierDraw = {
       nodes: [{ x: rp.x, y: rp.y, h1: null, h2: null }],
       isDragging: true,
@@ -247,7 +297,21 @@ function handleBezierKey(e) {
     return true;
   }
   if (e.key === "Enter") {
-    commitBezierPath(_bezierDraw.nodes.length > 2);
+    // 続き描きのときは元の開閉状態（開）を保つ。新規は 3 点以上で閉じる従来挙動。
+    commitBezierPath(!_bezierDraw.continueId && _bezierDraw.nodes.length > 2);
+    return true;
+  }
+  if (e.key === "Backspace" || e.key === "Delete") {
+    // 最後に置いたアンカーを取り消す（続き描きの場合は元のノードまでは消さない）
+    const min = _bezierDraw.baseCount || 0;
+    if (_bezierDraw.nodes.length > Math.max(min, 1)) {
+      _bezierDraw.nodes.pop();
+      _bezierDraw.isDragging = false;
+      render();
+      renderBezierOverlay();
+    } else if (!min) {
+      cancelBezierDraw();
+    }
     return true;
   }
   return false;
@@ -262,6 +326,22 @@ function commitBezierPath(closed) {
   const nodes = _bezierDraw?.nodes;
   if (!nodes || nodes.length < 2) {
     cancelBezierDraw();
+    return;
+  }
+  if (_bezierDraw.continueId) {
+    const res = findShapeById(_bezierDraw.continueId);
+    const id = _bezierDraw.continueId;
+    if (res && res.shape.type === "bezier" && (nodes.length > (_bezierDraw.baseCount || 0) || closed)) {
+      res.shape.nodes = JSON.parse(JSON.stringify(nodes));
+      res.shape.closed = !!closed;
+      if (typeof markShapeDirty === "function") markShapeDirty(id);
+      pushHistory();
+    }
+    _bezierDraw = null;
+    getState().selectedShapeIds = [id];
+    updateToolbar();
+    render();
+    uiUpdate();
     return;
   }
   const id = genId("bezier");
@@ -608,14 +688,15 @@ function renderBezierEditHandles(shape, page, zoom, g) {
       );
     }
 
-    // Anchor square
+    // Anchor square（選択中は塗りつぶし）
+    const selected = _bezierSelNodes.has(ni);
     g.appendChild(
       se("rect", {
         x: px - hs / 2,
         y: py - hs / 2,
         width: hs,
         height: hs,
-        fill: "#fff",
+        fill: selected ? "#2563eb" : "#fff",
         stroke: "#2563eb",
         "stroke-width": vsw,
         "data-bezier-anchor": ni,
@@ -648,6 +729,13 @@ function handleBezierEditDown(e, rp) {
       render();
       return true;
     }
+    // アンカー選択（Shift で追加／解除）。選択中アンカーは Delete で削除・矢印キーで移動
+    if (e.shiftKey) {
+      if (_bezierSelNodes.has(ni)) _bezierSelNodes.delete(ni);
+      else _bezierSelNodes.add(ni);
+    } else if (!_bezierSelNodes.has(ni)) {
+      _bezierSelNodes = new Set([ni]);
+    }
     _bezierDragH = {
       nodeIdx: ni,
       type: "anchor",
@@ -677,7 +765,151 @@ function handleBezierEditDown(e, rp) {
     };
     return true;
   }
+  // セグメント上をクリック → カーブ形状を保ったままアンカーを追加し、そのままドラッグ可能
+  const editRes = _bezierEditId ? findShapeById(_bezierEditId) : null;
+  const editShape = editRes?.shape;
+  if (editShape?.type === "bezier" && !editRes.layer?.locked) {
+    const hit = _hitBezierSegment(editShape, rp);
+    if (hit) {
+      const ni = _insertBezierNode(editShape, hit);
+      _bezierSelNodes = new Set([ni]);
+      if (typeof markShapeDirty === "function") markShapeDirty(editShape.id);
+      _bezierDragH = {
+        nodeIdx: ni,
+        type: "anchor",
+        shapeId: editShape.id,
+        startRP: { ...rp },
+        origNodes: JSON.parse(JSON.stringify(editShape.nodes)),
+      };
+      render();
+      return true;
+    }
+  }
   return false;
+}
+
+// ── Segment geometry (edit mode) ──────────────────────────────
+// 各セグメント {a, b, insertAt}。closed のときは各サブパスの閉じ辺も含む。
+function _bezierSegments(shape) {
+  const nodes = shape.nodes || [];
+  const segs = [];
+  let start = 0;
+  for (let i = 0; i <= nodes.length; i++) {
+    if (i === nodes.length || (i > 0 && nodes[i].break)) {
+      const end = i - 1;
+      for (let k = start; k < end; k++) segs.push({ a: k, b: k + 1, insertAt: k + 1 });
+      if (shape.closed && end > start) segs.push({ a: end, b: start, insertAt: end + 1 });
+      start = i;
+    }
+  }
+  return segs;
+}
+
+function _bezierSegPoint(P0, P1, P2, P3, t) {
+  const u = 1 - t;
+  return {
+    x: u * u * u * P0.x + 3 * u * u * t * P1.x + 3 * u * t * t * P2.x + t * t * t * P3.x,
+    y: u * u * u * P0.y + 3 * u * u * t * P1.y + 3 * u * t * t * P2.y + t * t * t * P3.y,
+  };
+}
+
+function _hitBezierSegment(shape, rp) {
+  const page = getCurrentPage();
+  const tol = paperToRealDist(6 / (getState().zoom || 1), page.scale);
+  let best = null;
+  for (const seg of _bezierSegments(shape)) {
+    const a = shape.nodes[seg.a], b = shape.nodes[seg.b];
+    const P1 = a.h2 ?? a, P2 = b.h1 ?? b;
+    const N = 48;
+    for (let i = 1; i < N; i++) {
+      const t = i / N;
+      const q = _bezierSegPoint(a, P1, P2, b, t);
+      const d = Math.hypot(q.x - rp.x, q.y - rp.y);
+      if (d < tol && (!best || d < best.d)) best = { seg, t, d };
+    }
+  }
+  return best;
+}
+
+// de Casteljau でセグメントを t で分割し、新アンカーを挿入。挿入位置の index を返す。
+function _insertBezierNode(shape, hit) {
+  const { seg, t } = hit;
+  const nodes = shape.nodes;
+  const a = nodes[seg.a], b = nodes[seg.b];
+  const lerp = (p, q) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+  let node;
+  if (!a.h2 && !b.h1) {
+    node = { ...lerp(a, b), h1: null, h2: null };
+  } else {
+    const P1 = a.h2 ?? { x: a.x, y: a.y }, P2 = b.h1 ?? { x: b.x, y: b.y };
+    const Q0 = lerp(a, P1), Q1 = lerp(P1, P2), Q2 = lerp(P2, b);
+    const R0 = lerp(Q0, Q1), R1 = lerp(Q1, Q2);
+    const S = lerp(R0, R1);
+    if (a.h2) a.h2 = Q0;
+    if (b.h1) b.h1 = Q2;
+    node = { x: S.x, y: S.y, h1: R0, h2: R1 };
+  }
+  nodes.splice(seg.insertAt, 0, node);
+  return seg.insertAt;
+}
+
+// 選択中アンカーを削除。2 点未満になったら図形ごと削除する。
+function deleteSelectedBezierNodes() {
+  if (!_bezierEditId || !_bezierSelNodes.size) return false;
+  const res = findShapeById(_bezierEditId);
+  const shape = res?.shape;
+  if (!shape || shape.type !== "bezier" || res.layer?.locked) return false;
+  const idx = [..._bezierSelNodes].sort((x, y) => y - x);
+  for (const i of idx) {
+    const n = shape.nodes[i];
+    if (!n) continue;
+    const next = shape.nodes[i + 1];
+    if (n.break && next && !next.break) next.break = true;
+    shape.nodes.splice(i, 1);
+  }
+  if (shape.nodes[0]) delete shape.nodes[0].break;
+  _bezierSelNodes = new Set();
+  if (shape.nodes.length < 2) {
+    const id = shape.id;
+    exitBezierEditMode();
+    getState().selectedShapeIds = [id];
+    deleteSelectedShapes();
+    return true;
+  }
+  if (shape.nodes.length < 3) shape.closed = false;
+  if (typeof markShapeDirty === "function") markShapeDirty(shape.id);
+  pushHistory();
+  return true;
+}
+
+// 選択中アンカーを（ハンドルごと）dx, dy だけ動かす
+function nudgeSelectedBezierNodes(dx, dy) {
+  if (!_bezierEditId || !_bezierSelNodes.size) return false;
+  const res = findShapeById(_bezierEditId);
+  const shape = res?.shape;
+  if (!shape || shape.type !== "bezier" || res.layer?.locked) return false;
+  for (const i of _bezierSelNodes) {
+    const n = shape.nodes[i];
+    if (!n) continue;
+    n.x += dx;
+    n.y += dy;
+    if (n.h1) n.h1 = { x: n.h1.x + dx, y: n.h1.y + dy };
+    if (n.h2) n.h2 = { x: n.h2.x + dx, y: n.h2.y + dy };
+  }
+  if (typeof markShapeDirty === "function") markShapeDirty(shape.id);
+  pushHistory();
+  return true;
+}
+
+function toggleBezierClosed(shapeId) {
+  const res = findShapeById(shapeId);
+  const shape = res?.shape;
+  if (!shape || shape.type !== "bezier" || res.layer?.locked) return false;
+  if (!shape.closed && shape.nodes.length < 3) return false;
+  shape.closed = !shape.closed;
+  if (typeof markShapeDirty === "function") markShapeDirty(shape.id);
+  pushHistory();
+  return true;
 }
 
 function handleBezierEditMove(rp, shiftKey, altKey) {
@@ -694,13 +926,24 @@ function handleBezierEditMove(rp, shiftKey, altKey) {
   const orig = origNodes[nodeIdx];
 
   if (type === "anchor") {
-    // Move anchor + both handles by same delta
-    shape.nodes[nodeIdx] = {
-      x: orig.x + dx,
-      y: orig.y + dy,
-      h1: orig.h1 ? { x: orig.h1.x + dx, y: orig.h1.y + dy } : null,
-      h2: orig.h2 ? { x: orig.h2.x + dx, y: orig.h2.y + dy } : null,
-    };
+    if (shiftKey) {
+      const snapped = _bezierAngleSnap(orig, { x: orig.x + dx, y: orig.y + dy });
+      dx = snapped.x - orig.x;
+      dy = snapped.y - orig.y;
+    }
+    // Move anchor(s) + both handles by same delta（複数選択中はまとめて移動）
+    const targets = _bezierSelNodes.has(nodeIdx) ? [..._bezierSelNodes] : [nodeIdx];
+    for (const i of targets) {
+      const o = origNodes[i];
+      if (!o) continue;
+      shape.nodes[i] = {
+        ...o,
+        x: o.x + dx,
+        y: o.y + dy,
+        h1: o.h1 ? { x: o.h1.x + dx, y: o.h1.y + dy } : null,
+        h2: o.h2 ? { x: o.h2.x + dx, y: o.h2.y + dy } : null,
+      };
+    }
   } else {
     // Shift → constrain handle direction to a 15° increment from its anchor.
     if (shiftKey) {
@@ -778,4 +1021,5 @@ function _convertBezierNode(shape, ni) {
 function exitBezierEditMode() {
   _bezierEditId = null;
   _bezierDragH = null;
+  _bezierSelNodes = new Set();
 }

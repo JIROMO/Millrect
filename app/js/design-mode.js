@@ -20,6 +20,7 @@
     { id: "pencil", engine: "pencil", key: "n", icon: "pencil" },
     { id: "line", engine: "line", key: "\\", keyLabel: "\\", icon: "slash" },
     { id: "rect", engine: "rect", key: "m", icon: "square" },
+    { id: "triangle", engine: "triangle", key: "y", icon: "triangle" },
     { id: "ellipse", engine: "circle", key: "l", icon: "circle" },
     { id: "text", engine: "text", key: "t", icon: "type" },
     { sep: true },

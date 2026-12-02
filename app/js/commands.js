@@ -185,6 +185,11 @@ function updateShape(id, values) {
     !isNaN(values.value);
   const prevRealDistance = dimValueEdit ? dimensionRealDistance(res.shape) : 0;
   for (const [key, val] of Object.entries(values)) {
+    // path の角丸は元形状から contours を作り直す（cornerSrc 参照）
+    if (key === "cornerRadius" && res.shape.type === "path") {
+      setPathCornerRadius(res.shape, val);
+      continue;
+    }
     if (key.includes(".")) {
       const parts = key.split(".");
       let obj = res.shape;
@@ -913,6 +918,165 @@ function roundedRectToRing(x, y, w, h, tl, tr, br, bl) {
     pts.push(...arcPoints(x + bl, y + h - bl, bl, Math.PI * 0.5, Math.PI, N));
   else pts.push([x, y + h]);
   return pts;
+}
+
+// ── path の角丸（非破壊） ─────────────────────────────────────
+// path.contours は常に「丸めた結果」を持つ（Profile/3D/エクスポートはそれを読むだけ）。
+// 元の尖った輪郭と半径は shape.cornerSrc = { contours, radius } に保持し、半径を
+// 何度変えても元形状から作り直す。移動・リサイズ（平行移動＋軸スケール）で contours が
+// 変わっても、cornerSrc から再計算した丸め結果と bbox 対応で一致すれば追従させる。
+// 頂点編集・Boolean などで一致しなくなったら、現在の contours を新しい元形状とみなす。
+
+function _openRing(ring) {
+  const pts = [];
+  for (const p of ring) {
+    const last = pts[pts.length - 1];
+    if (last && Math.abs(last[0] - p[0]) < 1e-9 && Math.abs(last[1] - p[1]) < 1e-9)
+      continue;
+    pts.push([p[0], p[1]]);
+  }
+  if (pts.length > 1) {
+    const a = pts[0], b = pts[pts.length - 1];
+    if (Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9) pts.pop();
+  }
+  return pts;
+}
+
+function _ringIsClosed(ring) {
+  if (!ring || ring.length < 2) return false;
+  const a = ring[0], b = ring[ring.length - 1];
+  return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+}
+
+// 多角形リングの全頂点を半径 r（real units）で丸める。辺の半分を超える半径は
+// その角で自動的に縮める（隣の角と重ならない）。凹角も外側に丸める。
+function roundPolygonRing(ring, r) {
+  const closedIn = _ringIsClosed(ring);
+  const pts = _openRing(ring);
+  const n = pts.length;
+  if (!(r > 0) || n < 3) return ring.map((p) => [p[0], p[1]]);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const P = pts[i], A = pts[(i - 1 + n) % n], B = pts[(i + 1) % n];
+    const la = Math.hypot(A[0] - P[0], A[1] - P[1]);
+    const lb = Math.hypot(B[0] - P[0], B[1] - P[1]);
+    if (la < 1e-9 || lb < 1e-9) {
+      out.push([P[0], P[1]]);
+      continue;
+    }
+    const ux = (A[0] - P[0]) / la, uy = (A[1] - P[1]) / la;
+    const vx = (B[0] - P[0]) / lb, vy = (B[1] - P[1]) / lb;
+    const theta = Math.acos(Math.max(-1, Math.min(1, ux * vx + uy * vy)));
+    if (theta < 1e-3 || theta > Math.PI - 1e-3) {
+      out.push([P[0], P[1]]);
+      continue;
+    }
+    const half = theta / 2;
+    let t = r / Math.tan(half);
+    let rr = r;
+    const tMax = Math.min(la, lb) / 2;
+    if (t > tMax) {
+      t = tMax;
+      rr = t * Math.tan(half);
+    }
+    let bx = ux + vx, by = uy + vy;
+    const bl = Math.hypot(bx, by) || 1;
+    bx /= bl;
+    by /= bl;
+    const d = rr / Math.sin(half);
+    const cx = P[0] + bx * d, cy = P[1] + by * d;
+    const a1 = Math.atan2(P[1] + uy * t - cy, P[0] + ux * t - cx);
+    const a2 = Math.atan2(P[1] + vy * t - cy, P[0] + vx * t - cx);
+    let delta = a2 - a1;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta <= -Math.PI) delta += Math.PI * 2;
+    const segs = Math.max(2, Math.ceil(Math.abs(delta) / (Math.PI / 32)));
+    for (let k = 0; k <= segs; k++) {
+      const a = a1 + (delta * k) / segs;
+      out.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]);
+    }
+  }
+  if (closedIn) out.push([out[0][0], out[0][1]]);
+  return out;
+}
+
+function roundPathContours(contours, r) {
+  return (contours || []).map((poly) => poly.map((ring) => roundPolygonRing(ring, r)));
+}
+
+function _contoursBBox(contours) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const poly of contours || [])
+    for (const ring of poly)
+      for (const [x, y] of ring) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+  return isFinite(minX) ? { x: minX, y: minY, w: maxX - minX, h: maxY - minY } : null;
+}
+
+// cornerSrc が現在の contours と整合していれば { sharp, radius } を、
+// していなければ現在の contours を元形状として { sharp, radius: 0 } を返す。
+function getPathCornerSource(shape) {
+  const cur = shape?.contours || [];
+  const src = shape?.cornerSrc;
+  if (!src || !(src.radius > 0) || !Array.isArray(src.contours)) return { sharp: cur, radius: 0 };
+  const expected = roundPathContours(src.contours, src.radius);
+  if (expected.length !== cur.length) return { sharp: cur, radius: 0 };
+  for (let i = 0; i < expected.length; i++) {
+    if (expected[i].length !== cur[i].length) return { sharp: cur, radius: 0 };
+    for (let j = 0; j < expected[i].length; j++)
+      if (expected[i][j].length !== cur[i][j].length) return { sharp: cur, radius: 0 };
+  }
+  const b0 = _contoursBBox(expected), b1 = _contoursBBox(cur);
+  if (!b0 || !b1) return { sharp: cur, radius: 0 };
+  const sx = b0.w > 1e-9 ? b1.w / b0.w : 1;
+  const sy = b0.h > 1e-9 ? b1.h / b0.h : 1;
+  const map = ([x, y]) => [b1.x + (x - b0.x) * sx, b1.y + (y - b0.y) * sy];
+  const tol = Math.max(0.5, 1e-3 * Math.max(b1.w, b1.h));
+  for (let i = 0; i < expected.length; i++)
+    for (let j = 0; j < expected[i].length; j++)
+      for (let k = 0; k < expected[i][j].length; k++) {
+        const [mx, my] = map(expected[i][j][k]);
+        const [qx, qy] = cur[i][j][k];
+        if (Math.abs(mx - qx) > tol || Math.abs(my - qy) > tol) return { sharp: cur, radius: 0 };
+      }
+  return {
+    sharp: src.contours.map((poly) => poly.map((ring) => ring.map(map))),
+    radius: src.radius,
+  };
+}
+
+function getPathCornerRadius(shape) {
+  return shape?.type === "path" ? getPathCornerSource(shape).radius : 0;
+}
+
+// 図形を直接書き換える（履歴は呼び出し側）。r <= 0 で尖った元形状に戻す。
+function setPathCornerRadius(shape, r) {
+  if (!shape || shape.type !== "path") return false;
+  const { sharp } = getPathCornerSource(shape);
+  const clone = (c) => c.map((poly) => poly.map((ring) => ring.map((p) => [p[0], p[1]])));
+  r = Number(r);
+  if (!(r > 0)) {
+    shape.contours = clone(sharp);
+    delete shape.cornerSrc;
+  } else {
+    shape.cornerSrc = { contours: clone(sharp), radius: r };
+    shape.contours = roundPathContours(sharp, r);
+  }
+  return true;
+}
+
+// 三角形の頂点（real units）。apex は上辺中央、底辺は下辺。
+function triangleRing(x, y, w, h) {
+  return [
+    [x + w / 2, y],
+    [x + w, y + h],
+    [x, y + h],
+    [x + w / 2, y],
+  ];
 }
 
 function shapeToPolygon(shape) {
