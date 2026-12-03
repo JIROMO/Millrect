@@ -2086,11 +2086,26 @@ function renderShape(shape, scale, selIds, options = {}) {
         y = rtp2(shape.y),
         w = rtp2(shape.width),
         h = rtp2(shape.height);
-      const tl = rtp2(shape.rxTL ?? 0),
-        tr = rtp2(shape.rxTR ?? 0),
-        br = rtp2(shape.rxBR ?? 0),
-        bl = rtp2(shape.rxBL ?? 0);
-      const d = `M ${x + tl},${y} L ${x + w - tr},${y} Q ${x + w},${y} ${x + w},${y + tr} L ${x + w},${y + h - br} Q ${x + w},${y + h} ${x + w - br},${y + h} L ${x + bl},${y + h} Q ${x},${y + h} ${x},${y + h - bl} L ${x},${y + tl} Q ${x},${y} ${x + tl},${y} Z`;
+      // 角丸は真円弧で描く（以前は Q 2次ベジェで近似しており、ブール演算・3D・DXF が
+      // 使う roundedRectToRing の円弧と最大 ~6% 半径ぶんズレて「結合で変形」して見えた）。
+      // 半径の上限も roundedRectToRing と同じく min(w, h) / 2。
+      const rMax = Math.min(Math.abs(w), Math.abs(h)) / 2;
+      const cr = (v) => Math.max(0, Math.min(rtp2(v ?? 0), rMax));
+      const tl = cr(shape.rxTL),
+        tr = cr(shape.rxTR),
+        br = cr(shape.rxBR),
+        bl = cr(shape.rxBL);
+      const arc = (r, ex, ey) => (r > 0 ? ` A ${r},${r} 0 0 1 ${ex},${ey}` : "");
+      const d =
+        `M ${x + tl},${y} L ${x + w - tr},${y}` +
+        arc(tr, x + w, y + tr) +
+        ` L ${x + w},${y + h - br}` +
+        arc(br, x + w - br, y + h) +
+        ` L ${x + bl},${y + h}` +
+        arc(bl, x, y + h - bl) +
+        ` L ${x},${y + tl}` +
+        arc(tl, x + tl, y) +
+        " Z";
       g.appendChild(
         se("path", {
           d,

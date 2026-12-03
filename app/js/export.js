@@ -781,11 +781,103 @@ function parseSvgPathToCompound(d, scaleX, scaleY) {
       });
       cx = ex;
       cy = ey;
+    } else if (type === "A") {
+      // 楕円弧 → 3次ベジェ列（90° 以下ずつ）。角丸矩形の書き出し等が A を使う
+      const rx = tokens[i],
+        ry = tokens[i + 1],
+        rot = tokens[i + 2],
+        large = tokens[i + 3],
+        sweep = tokens[i + 4];
+      const ex = abs ? tokens[i + 5] : cx + tokens[i + 5];
+      const ey = abs ? tokens[i + 6] : cy + tokens[i + 6];
+      i += 7;
+      for (const [c1x, c1y, c2x, c2y, px, py] of _svgArcToCubics(
+        cx, cy, rx, ry, rot, large, sweep, ex, ey,
+      )) {
+        if (nodes.length > 0)
+          nodes[nodes.length - 1].h2 = { x: c1x * scaleX, y: c1y * scaleY };
+        nodes.push({
+          x: px * scaleX,
+          y: py * scaleY,
+          h1: { x: c2x * scaleX, y: c2y * scaleY },
+          h2: null,
+        });
+      }
+      cx = ex;
+      cy = ey;
     } else {
       i++;
     }
   }
   return { nodes, closed: anyClosed };
+}
+
+// SVG arc (endpoint parameterization) → [[c1x,c1y,c2x,c2y,x,y], ...]（SVG 仕様 F.6.5）
+function _svgArcToCubics(x1, y1, rx, ry, rotDeg, largeArc, sweep, x2, y2) {
+  if (x1 === x2 && y1 === y2) return [];
+  rx = Math.abs(rx);
+  ry = Math.abs(ry);
+  if (!rx || !ry) return [[x1, y1, x2, y2, x2, y2]];
+  const phi = (rotDeg * Math.PI) / 180;
+  const cosP = Math.cos(phi),
+    sinP = Math.sin(phi);
+  const dx = (x1 - x2) / 2,
+    dy = (y1 - y2) / 2;
+  const x1p = cosP * dx + sinP * dy;
+  const y1p = -sinP * dx + cosP * dy;
+  const lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+  if (lam > 1) {
+    rx *= Math.sqrt(lam);
+    ry *= Math.sqrt(lam);
+  }
+  const num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+  const den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+  let coef = Math.sqrt(Math.max(0, num / den));
+  if (!!largeArc === !!sweep) coef = -coef;
+  const cxp = (coef * rx * y1p) / ry;
+  const cyp = (-coef * ry * x1p) / rx;
+  const ccx = cosP * cxp - sinP * cyp + (x1 + x2) / 2;
+  const ccy = sinP * cxp + cosP * cyp + (y1 + y2) / 2;
+  const ang = (ux, uy, vx, vy) => {
+    const a = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    return a;
+  };
+  const t1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+  let dt = ang(
+    (x1p - cxp) / rx,
+    (y1p - cyp) / ry,
+    (-x1p - cxp) / rx,
+    (-y1p - cyp) / ry,
+  );
+  if (!sweep && dt > 0) dt -= 2 * Math.PI;
+  else if (sweep && dt < 0) dt += 2 * Math.PI;
+  const segs = Math.max(1, Math.ceil(Math.abs(dt) / (Math.PI / 2) - 1e-9));
+  const step = dt / segs;
+  const k = (4 / 3) * Math.tan(step / 4);
+  const pt = (t) => {
+    const ct = Math.cos(t),
+      st = Math.sin(t);
+    return [
+      ccx + rx * ct * cosP - ry * st * sinP,
+      ccy + rx * ct * sinP + ry * st * cosP,
+      // 接線（d/dt）
+      -rx * st * cosP - ry * ct * sinP,
+      -rx * st * sinP + ry * ct * cosP,
+    ];
+  };
+  const out = [];
+  for (let s = 0; s < segs; s++) {
+    const a = t1 + s * step,
+      b = a + step;
+    const [ax, ay, adx, ady] = pt(a);
+    const [bx, by, bdx, bdy] = pt(b);
+    out.push([ax + k * adx, ay + k * ady, bx - k * bdx, by - k * bdy, bx, by]);
+  }
+  // 終点は指定値に厳密一致させる
+  const last = out[out.length - 1];
+  last[4] = x2;
+  last[5] = y2;
+  return out;
 }
 
 function _prepareDimensionForExport(dimEl) {
