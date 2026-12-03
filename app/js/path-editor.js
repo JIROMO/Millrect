@@ -932,8 +932,13 @@ function toggleBezierClosed(shapeId) {
 function handleBezierEditMove(rp, shiftKey, altKey) {
   if (!_bezierDragH) return false;
   const { nodeIdx, type, shapeId, startRP, origNodes } = _bezierDragH;
-  let dx = rp.x - startRP.x,
-    dy = rp.y - startRP.y;
+  // クリックだけ（数 px 未満の手ぶれ）ではノードを動かさない
+  if (!_bezierDragH.started) {
+    const page = getCurrentPage();
+    const thresh = paperToRealDist(3 / (getState().zoom || 1), page.scale);
+    if (Math.hypot(rp.x - startRP.x, rp.y - startRP.y) < thresh) return true;
+    _bezierDragH.started = true;
+  }
   let shape = null;
   for (const layer of getCurrentPage().layers) {
     shape = layer.shapes.find((s) => s.id === shapeId);
@@ -941,17 +946,16 @@ function handleBezierEditMove(rp, shiftKey, altKey) {
   }
   if (!shape) return false;
   const orig = origNodes[nodeIdx];
+  let dx, dy;
 
   if (type === "anchor") {
-    if (shiftKey) {
-      const snapped = _bezierAngleSnap(orig, { x: orig.x + dx, y: orig.y + dy });
-      dx = snapped.x - orig.x;
-      dy = snapped.y - orig.y;
-    }
-    // 1mmモード: ドラッグ中のアンカーが 1mm 格子に乗る移動量にする（複数選択は同じ移動量）
-    const qa = _bezierQ({ x: orig.x + dx, y: orig.y + dy });
-    dx = qa.x - orig.x;
-    dy = qa.y - orig.y;
+    // 掴んだアンカーはスナップ済みカーソル位置そのものへ置く（グリッド・他図形に吸着）。
+    // 「元位置＋移動量」だと元の端数・グリッドからのズレが残るため。
+    let target = { x: rp.x, y: rp.y };
+    if (shiftKey) target = _bezierAngleSnap(orig, target);
+    target = _bezierQ(target);
+    dx = target.x - orig.x;
+    dy = target.y - orig.y;
     // Move anchor(s) + both handles by same delta（複数選択中はまとめて移動）
     const targets = _bezierSelNodes.has(nodeIdx) ? [..._bezierSelNodes] : [nodeIdx];
     for (const i of targets) {
@@ -967,16 +971,10 @@ function handleBezierEditMove(rp, shiftKey, altKey) {
     }
   } else {
     // Shift → constrain handle direction to a 15° increment from its anchor.
-    if (shiftKey) {
-      const snapped = _bezierAngleSnap(orig, {
-        x: orig[type].x + dx,
-        y: orig[type].y + dy,
-      });
-      dx = snapped.x - orig[type].x;
-      dy = snapped.y - orig[type].y;
-    }
-    // Move just this handle
-    const h = _bezierQ({ x: orig[type].x + dx, y: orig[type].y + dy });
+    let target = { x: rp.x, y: rp.y };
+    if (shiftKey) target = _bezierAngleSnap(orig, target);
+    // Move just this handle（スナップ済みカーソル位置へ）
+    const h = _bezierQ(target);
     shape.nodes[nodeIdx] = { ...orig, [type]: h };
     // Mirror opposite handle for smooth nodes; Alt breaks the mirror (independent corner).
     const opp = type === "h1" ? "h2" : "h1";
