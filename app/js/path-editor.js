@@ -977,8 +977,12 @@ function handleBezierEditMove(rp, shiftKey, altKey) {
     const h = _bezierQ(target);
     shape.nodes[nodeIdx] = { ...orig, [type]: h };
     // Mirror opposite handle for smooth nodes; Alt breaks the mirror (independent corner).
+    // 一度 Alt で折ったらそのドラッグ中は折れたまま。既に折れている（一直線でない）
+    // ハンドルは Alt なしでも片側だけ動かす（次のドラッグで勝手に一直線へ戻さない）。
     const opp = type === "h1" ? "h2" : "h1";
-    if (orig[opp] && !altKey) {
+    if (altKey) _bezierDragH.broken = true;
+    if (_bezierDragH.broken == null) _bezierDragH.broken = !_bezierHandlesCollinear(orig);
+    if (orig[opp] && !_bezierDragH.broken) {
       const len = Math.hypot(orig[opp].x - orig.x, orig[opp].y - orig.y);
       const newDx = h.x - orig.x,
         newDy = h.y - orig.y;
@@ -995,6 +999,17 @@ function handleBezierEditMove(rp, shiftKey, altKey) {
   if (typeof liveUpdateShapes === "function") liveUpdateShapes([shapeId]);
   else render();
   return true;
+}
+
+// h1 と h2 がアンカーを挟んで一直線（スムーズ）か。片側が無ければ false（＝連動させない）
+function _bezierHandlesCollinear(n) {
+  if (!n?.h1 || !n?.h2) return false;
+  const ax = n.h1.x - n.x, ay = n.h1.y - n.y;
+  const bx = n.h2.x - n.x, by = n.h2.y - n.y;
+  const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+  if (la < 1e-6 || lb < 1e-6) return true;
+  // 反対向き（内積 ≈ -1）を許容誤差 ~2° で判定
+  return (ax * bx + ay * by) / (la * lb) < -0.999;
 }
 
 function handleBezierEditUp() {

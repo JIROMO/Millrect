@@ -243,7 +243,10 @@ function onMouseDown(e, svgEl) {
     e.button === 0 &&
     (!!svgClosest(e.target, "[data-id]") ||
       !!e.target.closest("[data-handle]") ||
-      !!e.target.closest("[data-rotate-handle]"));
+      !!e.target.closest("[data-rotate-handle]") ||
+      // ペン編集: Alt+ハンドル＝片側だけ動かす / Alt+アンカー＝角⇄スムーズ切替。パンに奪わせない
+      !!e.target.closest("[data-bezier-handle]") ||
+      !!e.target.closest("[data-bezier-anchor]"));
   if (e.button === 1 || (e.button === 0 && e.altKey && !_altOnShape && !(tool === "circle" && e.shiftKey))) {
     _panning = true;
     _panStart = {
