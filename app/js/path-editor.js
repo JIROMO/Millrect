@@ -114,6 +114,14 @@ function _bezierAngleSnap(from, pt) {
   };
 }
 
+// 1mmモード: 確定座標（ノード・ハンドルの絶対位置）を実寸 1mm に丸める。
+// カーソル(rp)だけ丸めても「元位置＋移動量」では元の端数が残るため、結果側で丸める。
+function _bezierQ(p) {
+  return typeof quantizeRealPointForUnitMode === "function"
+    ? quantizeRealPointForUnitMode(p)
+    : p;
+}
+
 // Smart guides: snap the cursor so it lines up (same x or same y) with an
 // already-placed node. Returns the snapped real point + guide segments (paper
 // coords) to draw. This is what makes a precise square easy: each new corner
@@ -232,6 +240,7 @@ function handleBezierDown(rp, pp, shiftKey, altKey) {
     const al = _bezierAlignSnap(rp, pp);
     np = { x: al.x, y: al.y };
   }
+  np = _bezierQ(np);
   _bezierDraw.nodes.push({ x: np.x, y: np.y, h1: null, h2: null });
   _bezierDraw.isDragging = true;
   // Alt → break the handle: this corner's outgoing tangent is set independently
@@ -254,6 +263,7 @@ function handleBezierMove(rp, pp, shiftKey, altKey) {
     _bezierDraw.dragAlt = broken;
     let hp = { x: rp.x, y: rp.y };
     if (shiftKey) hp = _bezierAngleSnap(last, rp); // snap handle direction to 15°
+    hp = _bezierQ(hp);
     const dx = hp.x - last.x,
       dy = hp.y - last.y;
     if (Math.hypot(dx, dy) > 1) {
@@ -268,10 +278,10 @@ function handleBezierMove(rp, pp, shiftKey, altKey) {
     // Hover preview snaps too, so the ghost segment matches where the click lands.
     if (shiftKey) {
       const prev = _bezierDraw.nodes[_bezierDraw.nodes.length - 1];
-      _bezierDraw.cursorRP = _bezierAngleSnap(prev, rp);
+      _bezierDraw.cursorRP = _bezierQ(_bezierAngleSnap(prev, rp));
     } else {
       const al = _bezierAlignSnap(rp, pp);
-      _bezierDraw.cursorRP = { x: al.x, y: al.y };
+      _bezierDraw.cursorRP = _bezierQ({ x: al.x, y: al.y });
       _bezierDraw.alignGuides = al.guides.length ? al.guides : null;
     }
   }
@@ -888,6 +898,13 @@ function nudgeSelectedBezierNodes(dx, dy) {
   const res = findShapeById(_bezierEditId);
   const shape = res?.shape;
   if (!shape || shape.type !== "bezier" || res.layer?.locked) return false;
+  // 1mmモード: 先頭の選択アンカーが 1mm 格子に乗るよう移動量を補正（端数のあるノードも整数mmへ揃う）
+  const lead = shape.nodes[Math.min(..._bezierSelNodes)];
+  if (lead) {
+    const q = _bezierQ({ x: lead.x + dx, y: lead.y + dy });
+    dx = q.x - lead.x;
+    dy = q.y - lead.y;
+  }
   for (const i of _bezierSelNodes) {
     const n = shape.nodes[i];
     if (!n) continue;
@@ -931,6 +948,10 @@ function handleBezierEditMove(rp, shiftKey, altKey) {
       dx = snapped.x - orig.x;
       dy = snapped.y - orig.y;
     }
+    // 1mmモード: ドラッグ中のアンカーが 1mm 格子に乗る移動量にする（複数選択は同じ移動量）
+    const qa = _bezierQ({ x: orig.x + dx, y: orig.y + dy });
+    dx = qa.x - orig.x;
+    dy = qa.y - orig.y;
     // Move anchor(s) + both handles by same delta（複数選択中はまとめて移動）
     const targets = _bezierSelNodes.has(nodeIdx) ? [..._bezierSelNodes] : [nodeIdx];
     for (const i of targets) {
@@ -955,7 +976,7 @@ function handleBezierEditMove(rp, shiftKey, altKey) {
       dy = snapped.y - orig[type].y;
     }
     // Move just this handle
-    const h = { x: orig[type].x + dx, y: orig[type].y + dy };
+    const h = _bezierQ({ x: orig[type].x + dx, y: orig[type].y + dy });
     shape.nodes[nodeIdx] = { ...orig, [type]: h };
     // Mirror opposite handle for smooth nodes; Alt breaks the mirror (independent corner).
     const opp = type === "h1" ? "h2" : "h1";
