@@ -2620,7 +2620,8 @@ function _canvasSize() {
 
 function _leftOffset() {
   const tf = document.getElementById("tools-float");
-  if (tf?.closest("#toolbar")) return 0;
+  // ツールバー内・スマホ下部バー内にあるときはキャンバスに重ならない
+  if (tf?.closest("#toolbar") || tf?.closest("#mobile-bar")) return 0;
   const cc =
     document.getElementById("canvas-container") ||
     document.getElementById("main-svg");

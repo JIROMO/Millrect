@@ -119,7 +119,11 @@ millrect-3d-panel {
 #toolbar {
   display: flex;
   align-items: center;
-  height: var(--toolbar-h);
+  /* PWA（viewport-fit=cover）でステータスバー・ノッチの下に潜らないよう、
+     上端・左右のセーフエリアぶん内側に寄せる（デスクトップでは env() は 0） */
+  height: calc(var(--toolbar-h) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px) !important;
+  padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   padding: 0 10px;
@@ -4796,4 +4800,231 @@ button.toolbar-mode-btn[aria-pressed="true"]:hover {
 #app.mode-design #page-settings .settings-row:has(#show-view-guides),
 #app.mode-design #properties-panel .prop-checkbox-row:has(#prop-solid-intersect) {
   display: none !important;
+}
+
+
+/* ── iOS ホーム画面アプリ（PWA）の上端のモヤ対策 ──────────────────────
+   iOS 26 は上端付近の fixed 要素の background-color をステータスバー下の帯に使う。
+   見た目は mask で消すが、iOS は描画ではなく指定色を読むので効く。高さ 12px 以上必須 */
+.top-edge-tint {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  height: calc(12px + env(safe-area-inset-top, 0px));
+  z-index: 30;
+  pointer-events: none;
+  background-color: var(--surface);
+  -webkit-mask-image: linear-gradient(transparent, transparent);
+  mask-image: linear-gradient(transparent, transparent);
+}
+
+/* ── スマホ（幅 767px 以下）: 下部バー + 右パネルを下から出るシートに ───────
+   js/mobile-ui.js が html.mobile-ui / html.mobile-sheet-open / data-mobile-sheet を切り替える */
+#mobile-bar {
+  display: none;
+}
+@media (max-width: 767px) {
+  :root {
+    --mobile-strip-h: 44px;
+    --mobile-row-h: 52px;
+    --mobile-keys-h: 0px;
+    --mobile-bar-h: calc(
+      var(--mobile-keys-h) + var(--mobile-strip-h) + var(--mobile-row-h) +
+        env(safe-area-inset-bottom, 0px)
+    );
+  }
+  html.mobile-keys-open {
+    --mobile-keys-h: 40px;
+  }
+  .mobile-keys {
+    display: none;
+    height: var(--mobile-keys-h);
+    gap: 4px;
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  html.mobile-keys-open .mobile-keys {
+    display: flex;
+  }
+  .mobile-key {
+    flex: 1 1 0;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--sidebar-fg-strong, #ececec);
+    font: inherit;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .mobile-key:active {
+    background: #2563eb;
+    color: #fff;
+  }
+  #app {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100dvh - var(--mobile-bar-h));
+    width: 100%;
+  }
+
+  #mobile-bar {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--mobile-bar-h);
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    z-index: 120;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #mobile-toolstrip {
+    height: var(--mobile-strip-h);
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+    border-bottom: 1px solid var(--border);
+    min-width: 0;
+  }
+  #mobile-toolstrip #tools-float {
+    display: flex !important;
+    width: 100%;
+    overflow-x: auto;
+  }
+  .mobile-bar-row {
+    height: var(--mobile-row-h);
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .mobile-bar-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--sidebar-fg, #b4b4b4);
+    font: inherit;
+    font-size: 9px;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .mobile-bar-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mobile-bar-btn span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .mobile-bar-btn[aria-pressed="true"] {
+    background: var(--surface-3, #383838);
+    color: #fff;
+  }
+  .mobile-bar-mod[aria-pressed="true"] {
+    background: #2563eb;
+    color: #fff;
+  }
+  .mobile-bar-mod.held {
+    background: #1d4ed8;
+    box-shadow: inset 0 0 0 2px #93c5fd;
+  }
+  .mobile-bar-sep {
+    flex: 0 0 1px;
+    margin: 12px 1px;
+    background: var(--border);
+  }
+
+  /* 右パネル → 下から出るシート */
+  #sidebar-right {
+    position: fixed !important;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: var(--mobile-bar-h);
+    width: auto !important;
+    height: min(62dvh, 560px);
+    grid-column: auto;
+    grid-row: auto;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+    transform: translateY(calc(100% + var(--mobile-bar-h)));
+    opacity: 0;
+    pointer-events: none;
+    z-index: 110;
+    transition:
+      transform 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 0.18s;
+  }
+  html.mobile-sheet-open #sidebar-right {
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #sidebar-right #right-panel-resize,
+  #sidebar-right .panel-split-handle {
+    display: none !important;
+  }
+  html[data-mobile-sheet="props"] #sidebar-right .panel-split-bottom {
+    display: none !important;
+  }
+  html[data-mobile-sheet="props"] #sidebar-right .panel-split-top {
+    flex: 1 1 auto !important;
+    height: auto !important;
+  }
+  html[data-mobile-sheet="layers"] #sidebar-right .panel-split-top,
+  html[data-mobile-sheet="pages"] #sidebar-right .panel-split-top {
+    display: none !important;
+  }
+  html[data-mobile-sheet="layers"] #sidebar-right .panel-split-bottom,
+  html[data-mobile-sheet="pages"] #sidebar-right .panel-split-bottom {
+    flex: 1 1 auto !important;
+    height: auto !important;
+  }
+  /* タブはシート種別で決まるので隠す */
+  #sidebar-right .panel-tabs {
+    display: none;
+  }
+}
+
+/* トラックパッドモードの仮想カーソル（js/touch-input.js が作る） */
+#virtual-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  z-index: 1000;
+  pointer-events: none;
+  display: none;
+  /* 矢印の先端（2,2）をカーソル座標に合わせる */
+  margin: -2px 0 0 -3px;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45));
+  transition: scale 0.08s;
+}
+html.trackpad-mode #virtual-cursor {
+  display: block;
+}
+#virtual-cursor.pressed {
+  scale: 0.85;
+}
+#virtual-cursor.pressed path {
+  fill: #93c5fd;
 }

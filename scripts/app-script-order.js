@@ -61,6 +61,7 @@ module.exports = [
   "js/panel-transform.js",
   "js/ui.js",
   "js/touch-input.js",
+  "js/mobile-ui.js",
   "js/path-editor.js",
   "js/3d-view.js",
   "js/threemf-export.js",

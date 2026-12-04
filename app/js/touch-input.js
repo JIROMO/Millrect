@@ -9,6 +9,14 @@
 //   ダブルタップ   → dblclick（ペンの終了・テキスト編集など）
 //   2本指          → パン + ピンチズーム（描画は始めない）
 //
+// トラックパッドモード（setTrackpadMode(true)、Chrome リモートデスクトップ風）:
+//   画面上の仮想カーソルを指の移動量で動かし、操作はカーソル位置で行う。
+//   1本指でなぞる   → カーソル移動（ホバー扱い。スナップの目印も出る）
+//   タップ          → カーソル位置でクリック（2回でダブルクリック）
+//   長押しして動かす → カーソル位置からドラッグ（作図・移動）
+//   2本指           → パン + ピンチズーム、動かさず2本指タップで右クリック
+//   ペンはトラックパッドモードでも直接操作のまま
+//
 // 1本目の指はすぐには mousedown にせず、少し動くか少し待つまで保留する。
 // その間に2本目が来たら「ジェスチャー」とみなし、作図を始めずにパン/ズームする。
 
@@ -31,10 +39,17 @@
 
   const svg = () => document.getElementById("main-svg");
 
+  // スマホ下部バーの Shift / Option トグル（mobile-ui.js）。押している間ずっと効く
+  const sticky = { shiftKey: false, altKey: false };
+  window.setStickyModifier = (key, on) => {
+    if (key in sticky) sticky[key] = !!on;
+  };
+  window.getStickyModifiers = () => ({ ...sticky });
+
   function mods(e) {
     return {
-      shiftKey: !!e.shiftKey,
-      altKey: !!e.altKey,
+      shiftKey: !!e.shiftKey || sticky.shiftKey,
+      altKey: !!e.altKey || sticky.altKey,
       ctrlKey: !!e.ctrlKey,
       metaKey: !!e.metaKey,
     };
@@ -134,11 +149,162 @@
   }
 
   function endAll() {
+    if (tp.active) clearTimeout(tp.active.holdTimer);
+    tp.active = null;
     if (pending) clearTimeout(pending.timer);
     pending = null;
     gesture = null;
     primaryId = null;
     mode = "idle";
+  }
+
+  // ── トラックパッドモード（仮想カーソル） ──────────────────────────
+  const TP_HOLD_MS = 350; // 長押しでドラッグ開始
+  const TP_TAP_MS = 300;
+  const TP_SLOP_PX = 6;
+  const tp = {
+    on: false,
+    cursor: null, // { x, y }（client 座標）
+    el: null,
+    active: null, // { id, last:{x,y,t}, t0, moved, holdTimer, dragging }
+    gestureTap: null, // { t0, starts: Map, moved }
+    lastTapAt: 0,
+  };
+
+  function tpEnsureCursor() {
+    if (!tp.el) {
+      tp.el = document.createElement("div");
+      tp.el.id = "virtual-cursor";
+      tp.el.setAttribute("aria-hidden", "true");
+      tp.el.innerHTML =
+        '<svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 2 L3 18 L7.5 14 L10.5 20.5 L13.2 19.3 L10.3 12.9 L16.5 12.9 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+      document.body.appendChild(tp.el);
+    }
+    if (!tp.cursor) {
+      const r = svg()?.getBoundingClientRect();
+      tp.cursor = r
+        ? { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+        : { x: innerWidth / 2, y: innerHeight / 2 };
+    }
+    tpClampAndDraw();
+  }
+
+  function tpClampAndDraw() {
+    const r = svg()?.getBoundingClientRect();
+    if (r && tp.cursor) {
+      tp.cursor.x = Math.min(r.right - 1, Math.max(r.left, tp.cursor.x));
+      tp.cursor.y = Math.min(r.bottom - 1, Math.max(r.top, tp.cursor.y));
+    }
+    if (tp.el && tp.cursor) {
+      tp.el.style.transform = `translate(${tp.cursor.x}px, ${tp.cursor.y}px)`;
+    }
+  }
+
+  window.setTrackpadMode = (on) => {
+    tp.on = !!on;
+    document.documentElement.classList.toggle("trackpad-mode", tp.on);
+    if (tp.on) tpEnsureCursor();
+  };
+  window.isTrackpadMode = () => tp.on;
+  // ウィンドウやキャンバスの大きさが変わったらカーソルをはみ出させない
+  window.addEventListener("resize", () => tp.on && tpClampAndDraw());
+
+  function tpFire(type, buttons) {
+    fire(type, tp.cursor.x, tp.cursor.y, null, mods({}), buttons);
+  }
+
+  function tpDown(e) {
+    const now = Date.now();
+    if (pointers.size === 1) {
+      tpEnsureCursor();
+      tp.active = {
+        id: e.pointerId,
+        last: { x: e.clientX, y: e.clientY, t: now },
+        t0: now,
+        moved: 0,
+        dragging: false,
+        holdTimer: setTimeout(() => {
+          const a = tp.active;
+          if (!a || a.dragging || a.moved > TP_SLOP_PX) return;
+          a.dragging = true;
+          tp.el?.classList.add("pressed");
+          navigator.vibrate?.(10);
+          tpFire("mousedown", 1);
+        }, TP_HOLD_MS),
+      };
+      mode = "tp-single";
+      return;
+    }
+    if (pointers.size === 2 && tp.active && !tp.active.dragging) {
+      clearTimeout(tp.active.holdTimer);
+      tp.active = null;
+      startGesture();
+      tp.gestureTap = {
+        t0: now,
+        starts: new Map([...pointers].map(([id, p]) => [id, { ...p }])),
+        moved: false,
+      };
+    }
+    // ドラッグ中に増えた指は無視
+  }
+
+  function tpMove(e) {
+    if (mode === "gesture") {
+      const g = tp.gestureTap;
+      const st = g?.starts.get(e.pointerId);
+      if (g && st && Math.hypot(e.clientX - st.x, e.clientY - st.y) > TP_SLOP_PX) g.moved = true;
+      updateGesture();
+      return;
+    }
+    const a = tp.active;
+    if (!a || e.pointerId !== a.id) return;
+    const now = Date.now();
+    const dx = e.clientX - a.last.x;
+    const dy = e.clientY - a.last.y;
+    const dt = Math.max(1, now - a.last.t);
+    a.last = { x: e.clientX, y: e.clientY, t: now };
+    a.moved += Math.hypot(dx, dy);
+    if (a.moved > TP_SLOP_PX && !a.dragging) clearTimeout(a.holdTimer);
+    // ゆっくり動かすと細かく、速く動かすと大きく進む（トラックパッドの加速）
+    const speed = Math.hypot(dx, dy) / dt; // px/ms
+    const gain = 1 + Math.min(2, speed * 0.9);
+    tp.cursor.x += dx * gain;
+    tp.cursor.y += dy * gain;
+    tpClampAndDraw();
+    tpFire("mousemove", a.dragging ? 1 : 0);
+  }
+
+  function tpUp(e) {
+    const now = Date.now();
+    const a = tp.active;
+    if (a && e.pointerId === a.id) {
+      clearTimeout(a.holdTimer);
+      tp.active = null;
+      if (a.dragging) {
+        tp.el?.classList.remove("pressed");
+        tpFire("mouseup", 0);
+      } else if (e.type !== "pointercancel" && a.moved <= TP_SLOP_PX && now - a.t0 < TP_TAP_MS) {
+        tpFire("mousedown", 1);
+        tpFire("mouseup", 0);
+        if (now - tp.lastTapAt < DBL_TAP_MS) {
+          tp.lastTapAt = 0;
+          tpFire("dblclick", 0);
+        } else {
+          tp.lastTapAt = now;
+        }
+      }
+    }
+    if ((mode === "gesture" || mode === "gesture-tail") && !pointers.size) {
+      const g = tp.gestureTap;
+      tp.gestureTap = null;
+      // 2本指で軽くタップ → 右クリック（コンテキストメニュー）
+      if (g && !g.moved && now - g.t0 < TP_TAP_MS && !zoomChanged) {
+        tpFire("contextmenu", 0);
+      }
+      if (zoomChanged) scheduleViewportFrame();
+    }
+    if (!pointers.size) endAll();
+    else if (mode === "gesture" && pointers.size < 2) mode = "gesture-tail";
   }
 
   function onPointerDown(e) {
@@ -153,6 +319,7 @@
     // 互換 mouse イベント・テキスト選択・長押しメニュー等を抑止
     e.preventDefault();
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (tp.on && e.pointerType === "touch") return tpDown(e);
 
     // ペンは誤タッチの2本目を考えなくてよいので即確定
     if (e.pointerType === "pen" && pointers.size === 1) {
@@ -192,6 +359,7 @@
     if (e.pointerType === "mouse" || !pointers.has(e.pointerId)) return;
     e.preventDefault();
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (tp.on && e.pointerType === "touch") return tpMove(e);
     if (mode === "pending" && e.pointerId === primaryId && pending) {
       if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) >= COMMIT_MOVE_PX) {
         commitSingle(e.clientX, e.clientY);
@@ -209,6 +377,7 @@
     const cancelled = e.type === "pointercancel";
     pointers.delete(e.pointerId);
     lastTouchAt = Date.now();
+    if (tp.on && e.pointerType === "touch") return tpUp(e);
 
     if (mode === "pending" && e.pointerId === primaryId && pending) {
       // 動かさずに離した → タップ
