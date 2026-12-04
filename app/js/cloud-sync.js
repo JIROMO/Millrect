@@ -375,10 +375,12 @@
 
   // ── アプリからのフック ──
   // 新しいプロジェクトを作ったとき（ui.js）
-  window.cloudSyncOnProjectCreated = (id) => {
+  // cloud: 新規作成フォームのチェック（省略時は「新しいプロジェクトをクラウドに保存」の設定）
+  window.cloudSyncOnProjectCreated = (id, cloud) => {
     if (!st.user || !id) return;
     const meta = loadMeta();
-    if (!meta.defaultCloud || meta.projects[id]) return;
+    const on = typeof cloud === "boolean" ? cloud : meta.defaultCloud;
+    if (!on || meta.projects[id]) return;
     meta.projects[id] = { rev: 0, localUpdatedAt: 0 };
     saveMeta(meta);
   };
@@ -398,6 +400,10 @@
     scheduleSync(500);
   };
   window.isCloudProject = isCloudProject;
+  window.setProjectCloud = setProjectCloud;
+  // プロジェクト一覧・新規作成フォームでクラウド保存のチェックを出すか（ログイン中だけ）
+  window.cloudSyncSignedIn = () => !!st.user;
+  window.cloudSyncDefaultCloud = () => !!(st.user && loadMeta().defaultCloud);
   window.cloudSyncNow = syncNow;
   window.getCloudSyncStatus = getStatus;
 
@@ -431,6 +437,7 @@
   function usageText() {
     const u = st.usage;
     if (!u?.limits) return "";
+    if (u.limits.unlimited) return t("sync.usageUnlimited", { used: fmtBytes(u.bytes) });
     return t("sync.usage", { used: fmtBytes(u.bytes), limit: fmtBytes(u.limits.storageBytes) });
   }
 

@@ -44,6 +44,8 @@
       lastUsed: "最終使用 {date}",
       storage: "クラウドの使用量",
       storageLine: "{used} / {limit}（{projects} プロジェクト / 上限 {maxProjects}）",
+      storageLineUnlimited: "{used}（{projects} プロジェクト / 無制限）",
+      unlimited: "無制限",
       plan: "プラン: {plan}",
       export: "データのエクスポート",
       exportLead: "クラウドに保存したすべてのプロジェクトを 1 つの JSON ファイルでダウンロードします。",
@@ -92,6 +94,8 @@
       lastUsed: "Last used {date}",
       storage: "Cloud storage",
       storageLine: "{used} of {limit} ({projects} projects / max {maxProjects})",
+      storageLineUnlimited: "{used} ({projects} projects / unlimited)",
+      unlimited: "Unlimited",
       plan: "Plan: {plan}",
       export: "Export your data",
       exportLead: "Download every project saved in the cloud as a single JSON file.",
@@ -205,14 +209,15 @@
   function render(me) {
     const { user, passkeys, usage } = me;
     const limits = usage?.limits;
-    const pct = limits ? Math.min(100, (usage.bytes / limits.storageBytes) * 100) : 0;
+    const unlimited = !!limits?.unlimited;
+    const pct = limits && !unlimited ? Math.min(100, (usage.bytes / limits.storageBytes) * 100) : 0;
     main.innerHTML = `
       <h1 class="page-title">${t("title")}</h1>
 
       <section class="card">
         <h2>${t("account")}</h2>
         <p class="email">${esc(user.email)}</p>
-        <p class="muted small">${t("plan", { plan: user.plan === "free" ? t("free") : esc(user.plan) })}</p>
+        <p class="muted small">${t("plan", { plan: user.plan === "free" ? t("free") : user.plan === "unlimited" ? t("unlimited") : esc(user.plan) })}</p>
         <details>
           <summary>${t("changeEmail")}</summary>
           <div id="email-flow"></div>
@@ -222,7 +227,9 @@
       <section class="card">
         <h2>${t("storage")}</h2>
         ${
-          limits
+          unlimited
+            ? `<p class="muted small">${t("storageLineUnlimited", { used: fmtBytes(usage.bytes), projects: usage.projects })}</p>`
+            : limits
             ? `<div class="meter"><span data-pct="${pct.toFixed(1)}"></span></div>
                <p class="muted small">${t("storageLine", {
                  used: fmtBytes(usage.bytes),

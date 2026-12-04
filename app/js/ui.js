@@ -155,6 +155,7 @@ async function applyOpenedProject({
   scale,
   template,
   savedAt,
+  cloud,
 }) {
   if (json) {
     try {
@@ -176,7 +177,7 @@ async function applyOpenedProject({
   }
   const id = projectId || genId("proj");
   // ログイン中は「新しいプロジェクトをクラウドに保存」の設定に従う（cloud-sync.js）
-  if (!projectId && typeof cloudSyncOnProjectCreated === "function") cloudSyncOnProjectCreated(id);
+  if (!projectId && typeof cloudSyncOnProjectCreated === "function") cloudSyncOnProjectCreated(id, cloud);
   setCurrentProjectId(id);
   const isNewEmpty = !projectId && !json && !template;
   if (isNewEmpty) {
@@ -3194,6 +3195,10 @@ function showProjectList() {
               <option value="1/200">1/200</option><option value="1/500">1/500</option>
             </select>
           </div>
+          <label class="startup-row pl-cloud-row" id="startup-cloud-row" hidden>
+            <input id="startup-cloud" type="checkbox">
+            <i data-lucide="cloud"></i><span>${t("startup.saveToCloud")}</span>
+          </label>
           <div class="pl-form-btns">
             <button id="pl-btn-cancel" class="pl-btn-secondary">${t("startup.cancel")}</button>
             <button id="startup-btn-new" class="startup-primary">${t("startup.create")}</button>
@@ -3219,6 +3224,10 @@ function showProjectList() {
       const defaultScale = { numerator: 1, denominator: 1 };
       overlay.querySelector("#startup-scale").value =
         `${defaultScale.numerator}/${defaultScale.denominator}`;
+      // ログイン中だけクラウド保存を選べる（既定は「新しいプロジェクトをクラウドに保存」の設定）
+      const signedIn = typeof cloudSyncSignedIn === "function" && cloudSyncSignedIn();
+      overlay.querySelector("#startup-cloud-row").hidden = !signedIn;
+      overlay.querySelector("#startup-cloud").checked = signedIn && cloudSyncDefaultCloud();
       overlay.querySelector("#startup-project-name").focus();
     }
 
@@ -3238,11 +3247,13 @@ function showProjectList() {
         .querySelector("#startup-scale")
         .value.split("/")
         .map(Number);
+      const signedIn = typeof cloudSyncSignedIn === "function" && cloudSyncSignedIn();
       return {
         projectName,
         paper,
         orientation,
         scale: { numerator: n, denominator: d },
+        cloud: signedIn ? overlay.querySelector("#startup-cloud").checked : undefined,
       };
     }
 
@@ -3306,6 +3317,23 @@ function showProjectList() {
       });
       grid.innerHTML = "";
       if (projects.length === 0) return;
+      const signedIn = typeof cloudSyncSignedIn === "function" && cloudSyncSignedIn();
+      // ログイン中はプロジェクトごとにクラウド保存を選べる（cloud-sync.js setProjectCloud）
+      const cloudToggleHtml = (proj) =>
+        signedIn
+          ? `<label class="pl-cloud-toggle" title="${t("startup.saveToCloud")}">
+               <input type="checkbox" ${isCloudProject(proj.id) ? "checked" : ""}>
+               <i data-lucide="cloud"></i><span>${t("sync.cloud")}</span>
+             </label>`
+          : "";
+      const bindCloudToggle = (el, proj) => {
+        const label = el.querySelector(".pl-cloud-toggle");
+        if (!label) return;
+        label.addEventListener("click", (e) => e.stopPropagation());
+        label.querySelector("input").addEventListener("change", (e) => {
+          setProjectCloud(proj.id, e.target.checked);
+        });
+      };
 
       if (viewMode === "grid") {
         projects.forEach((proj) => {
@@ -3319,6 +3347,7 @@ function showProjectList() {
             <div class="pl-card-body">
               <span class="pl-card-name">${proj.name || t("default.unnamed")}</span>
               <span class="pl-card-date">${_fmtDate(proj.updatedAt)}</span>
+              ${cloudToggleHtml(proj)}
             </div>
             <div class="pl-card-actions">
               <button class="pl-row-btn pl-row-open">${t("startup.open")}</button>
@@ -3334,6 +3363,7 @@ function showProjectList() {
             e.stopPropagation();
             deleteProject(proj);
           });
+          bindCloudToggle(card, proj);
           grid.appendChild(card);
         });
       } else {
@@ -3343,6 +3373,7 @@ function showProjectList() {
           row.innerHTML = `
             <span class="pl-row-name">${proj.name || t("default.unnamed")}</span>
             <span class="pl-row-date">${_fmtDate(proj.updatedAt)}</span>
+            ${cloudToggleHtml(proj)}
             <button class="pl-row-btn pl-row-open">${t("startup.open")}</button>
             <button class="pl-row-btn pl-row-del">${t("startup.delete")}</button>
           `;
@@ -3354,8 +3385,13 @@ function showProjectList() {
             e.stopPropagation();
             deleteProject(proj);
           });
+          bindCloudToggle(row, proj);
           grid.appendChild(row);
         });
+      }
+      if (signedIn) {
+        grid.classList.add("pl-has-cloud");
+        if (window.lucide) window.lucide.createIcons();
       }
     }
 

@@ -3432,10 +3432,10 @@ a.project-menu-item {
     grid-template-columns: 1fr;
   }
   .pl-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "name name"
-      "date actions";
+      "name name name"
+      "date open del";
   }
   .pl-row-name {
     grid-area: name;
@@ -3445,10 +3445,19 @@ a.project-menu-item {
     justify-self: start;
   }
   .pl-row-open {
-    grid-area: actions;
+    grid-area: open;
   }
   .pl-row-del {
-    grid-area: actions;
+    grid-area: del;
+  }
+  .pl-has-cloud .pl-row {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "name name name name"
+      "date cloud open del";
+  }
+  .pl-has-cloud .pl-cloud-toggle {
+    grid-area: cloud;
   }
 }
 .pl-section {
@@ -5068,4 +5077,53 @@ html.trackpad-mode #virtual-cursor {
 }
 #virtual-cursor.pressed path {
   fill: #93c5fd;
+}
+
+/* プロジェクト一覧・新規作成: クラウド保存のチェック（ログイン中だけ表示） */
+@media (min-width: 481px) {
+  .pl-has-cloud.pl-list-mode .pl-row {
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+  }
+}
+.pl-cloud-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-3);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  justify-self: start;
+  width: fit-content;
+}
+.pl-card-body .pl-cloud-toggle {
+  margin-top: 4px;
+}
+.pl-cloud-toggle input,
+.pl-cloud-row input {
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.pl-cloud-toggle svg {
+  width: 13px;
+  height: 13px;
+}
+.pl-cloud-toggle:has(input:checked) {
+  color: var(--text, #e8e8e8);
+}
+.pl-cloud-row {
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted, #aaa);
+  cursor: pointer;
+}
+.pl-cloud-row[hidden] {
+  display: none;
+}
+.pl-cloud-row svg {
+  width: 15px;
+  height: 15px;
 }

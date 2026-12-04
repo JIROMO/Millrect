@@ -14,6 +14,8 @@ export type PlanLimits = {
   maxImageBytes: number;
   /** 参照画像の長辺の最大ピクセル数 */
   maxImageEdge: number;
+  /** 容量・数の上限なし（表示も「無制限」にする）。1 枚ごとの画像上限と 1 プロジェクトの物理上限は残す */
+  unlimited?: boolean;
 };
 
 const MB = 1024 * 1024;
@@ -26,6 +28,18 @@ export const PLANS: Record<string, PlanLimits> = {
     maxImagesPerProject: 10,
     maxImageBytes: 2 * MB,
     maxImageEdge: 2560,
+  },
+  // 運営者用。D1 で users.plan = 'unlimited' にしたアカウントだけが使う（申し込み導線は無い）
+  unlimited: {
+    storageBytes: Number.MAX_SAFE_INTEGER,
+    maxProjects: Number.MAX_SAFE_INTEGER,
+    // リクエスト本体の物理上限（sync.ts MAX_BODY_BYTES = 60MB）より少し小さく
+    maxProjectBytes: 50 * MB,
+    maxImagesPerProject: Number.MAX_SAFE_INTEGER,
+    // 画像はクライアントが長辺2560px・2MBに縮めて送るので free と同じ
+    maxImageBytes: 2 * MB,
+    maxImageEdge: 2560,
+    unlimited: true,
   },
 };
 
