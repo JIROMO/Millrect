@@ -26,6 +26,8 @@ import { bodyLimit } from "hono/body-limit";
 import { registerResourcesAndPrompts } from "./mcp-content.js";
 import { registerAllTools } from "./tools/registry.js";
 import { SessionRelay } from "./session-do.js";
+import { authApp, cleanupAuth } from "./account/auth.js";
+import { syncApp } from "./account/sync.js";
 
 export { SessionRelay };
 
@@ -371,6 +373,14 @@ app.post(
   },
 );
 
+// ── 任意ログイン（会員）と端末間同期 ─────────────────────────────────────────
+app.route("/api", authApp);
+app.route("/api", syncApp);
+
+// 会員ページ（/account）。静的 HTML を /app と同じ CSP 付きで配信する
+app.get("/account", (c) => c.redirect("/account/", 301));
+app.all("/account/*", serveStatic);
+
 // ── Static site sections — explicit routes, all forwarded to the ASSETS binding ──
 // Listed explicitly (rather than a single bare "*") so the site's URL structure is visible
 // here as the one place that owns routing: "/" is the landing page, "/app" is the drawing
@@ -388,6 +398,16 @@ app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 export default {
   fetch: (request, env, ctx) => app.fetch(request, env, ctx),
   scheduled: (_controller, env, ctx) => {
+    ctx.waitUntil(
+      cleanupAuth(env).catch((error) => {
+        console.error(
+          JSON.stringify({
+            event: "auth_cleanup_failed",
+            message: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }),
+    );
     ctx.waitUntil(
       deleteExpiredUsage(env).catch((error) => {
         console.error(

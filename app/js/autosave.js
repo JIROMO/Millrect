@@ -50,6 +50,8 @@ function markProjectSaved(at) {
 function scheduleAutosave() {
   if (!_currentProjectId) return;
   clearTimeout(_autosaveTimer);
+  // 同期（cloud-sync.js）が「同期中に手元で編集されたか」を判定するのに使う
+  window.__millrectLastEditAt = Date.now();
   setAutosaveStatus("unsaved");
   _autosaveTimer = setTimeout(doAutosave, AUTOSAVE_DELAY);
 }
@@ -70,6 +72,7 @@ async function doAutosave() {
     await dbSaveProject(_currentProjectId, state.projectName, json, thumbnail);
     _lastSavedAt = Date.now();
     setAutosaveStatus("saved");
+    if (typeof cloudSyncOnLocalSave === "function") cloudSyncOnLocalSave(_currentProjectId);
   } catch (e) {
     setAutosaveStatus("error");
     console.warn("[autosave] failed:", e);

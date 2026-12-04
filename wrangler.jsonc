@@ -33,7 +33,18 @@
       "database_name": "millrect-usage",
       "database_id": "952f6819-d12b-458d-a189-a8676c02ab97",
       "migrations_dir": "migrations"
+    },
+    {
+      // 任意ログイン（会員）と端末間同期
+      "binding": "ACCOUNTS_DB",
+      "database_name": "millrect-accounts",
+      "database_id": "618bbfa0-2e63-4494-9f19-9fb6c9bb5019",
+      "migrations_dir": "migrations-accounts"
     }
+  ],
+  // 会員のプロジェクト本体（JSON）。キー: u/{userId}/p/{projectId}/{rev}.json
+  "r2_buckets": [
+    { "binding": "PROJECTS", "bucket_name": "millrect-projects" }
   ],
   "triggers": {
     // Delete raw IP addresses after 30 days while retaining enough history to

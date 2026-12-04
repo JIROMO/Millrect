@@ -13,7 +13,7 @@
 // CACHE_VERSION is rewritten by scripts/build-app-js.js on every
 // `npm run build:site`, in lockstep with the app.bundle.js / app.css query
 // string. Bumping it is what makes activate() drop the previous cache.
-const CACHE_VERSION = "202612041623";
+const CACHE_VERSION = "202612041651";
 const CACHE_NAME = "millrect-" + CACHE_VERSION;
 
 const NETWORK_FIRST_PATHS = [/\/app\/?$/, /\/app\/index\.html$/, /\/docs\//];
@@ -47,6 +47,8 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // API（ログイン状態・同期）は毎回サーバーへ。キャッシュすると古い一覧や別ユーザーの応答を返してしまう
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/mcp")) return;
 
   if (isNetworkFirst(url)) {
     event.respondWith(

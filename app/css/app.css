@@ -3110,7 +3110,8 @@ button.ctx-item {
 /* ── Startup dialog ─────────────────────────────────────────── */
 #startup-overlay,
 #project-actions-overlay,
-#feedback-overlay {
+#feedback-overlay,
+#account-overlay {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.7);
@@ -3121,8 +3122,9 @@ button.ctx-item {
   padding: 20px 0;
   z-index: 9999;
 }
-#feedback-overlay { align-items: center; }
-#feedback-dialog {
+#feedback-overlay, #account-overlay { align-items: center; }
+#feedback-dialog,
+#account-dialog {
   position: relative;
   width: min(520px, calc(100vw - 32px));
   background: var(--surface-1, #1e1e1e);
@@ -3138,6 +3140,31 @@ button.ctx-item {
 .feedback-actions .startup-primary { width: auto; margin-top: 0; }
 .feedback-actions .pl-btn-secondary { flex: 0 0 auto; }
 .feedback-status { min-height: 1.4em; margin: 8px 0 0; color: var(--text-3); font-size: 12px; }
+
+/* ── ログイン / 同期（js/cloud-sync.js） ───────────────────── */
+#account-dialog .pl-header { margin-bottom: 8px; }
+.account-form[hidden], .account-divider[hidden], .account-passkey[hidden] { display: none; }
+.account-form { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.account-form label { font-size: 12px; color: var(--text-3); }
+.account-form input { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font: inherit; font-size: 16px; }
+.account-form #account-code { letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
+.account-form .startup-primary { margin-top: 4px; }
+.account-link { background: none; border: 0; color: var(--text-3); font-size: 12px; cursor: pointer; text-decoration: underline; align-self: flex-start; padding: 0; }
+.account-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0 10px; color: var(--text-3); font-size: 11px; }
+.account-divider::before, .account-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.account-passkey { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.account-passkey svg { width: 16px; height: 16px; }
+.account-menu-email { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 0 10px; font-size: 13px; color: var(--text-2, var(--text)); overflow: hidden; }
+.account-menu-email span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu-email svg { width: 15px; height: 15px; flex: none; }
+.account-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 10px 8px; font-size: 12px; color: var(--text-3); }
+.account-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.account-seg button { display: inline-flex; align-items: center; gap: 5px; background: transparent; border: 0; color: var(--text-3); font: inherit; font-size: 12px; padding: 5px 10px; cursor: pointer; }
+.account-seg button + button { border-left: 1px solid var(--border); }
+.account-seg button[aria-checked="true"] { background: var(--accent, #4f6bff); color: #fff; }
+.account-seg svg { width: 13px; height: 13px; }
+.account-menu-check { display: flex; align-items: center; gap: 8px; padding: 2px 10px 6px; font-size: 12px; color: var(--text-3); cursor: pointer; }
+.account-menu-status { margin: 0; padding: 2px 10px 6px; min-height: 1.4em; font-size: 11px; color: var(--text-3); }
 #project-actions-overlay {
   align-items: center;
   justify-content: flex-start;

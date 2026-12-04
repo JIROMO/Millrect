@@ -175,6 +175,8 @@ async function applyOpenedProject({
     replaceState(state);
   }
   const id = projectId || genId("proj");
+  // ログイン中は「新しいプロジェクトをクラウドに保存」の設定に従う（cloud-sync.js）
+  if (!projectId && typeof cloudSyncOnProjectCreated === "function") cloudSyncOnProjectCreated(id);
   setCurrentProjectId(id);
   const isNewEmpty = !projectId && !json && !template;
   if (isNewEmpty) {
@@ -2329,29 +2331,27 @@ function bindReferenceImageSettings() {
     }
   });
 
-  fileInput.addEventListener("change", () => {
+  fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result;
-      const img = new Image();
-      img.onload = async () => {
-        const widthMm = 120;
-        const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
-        const heightMm = Math.max(1, widthMm * aspect);
-        await setReferenceImage(null, {
-          dataUrl,
-          widthMm,
-          heightMm,
-          opacity: parseFloat(opacityInput?.value) || 0.45,
-        });
-        fileInput.value = "";
-        updateReferenceImagePanel();
-      };
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
+    try {
+      // 中身を判定して作り直した画像だけを使う（js/image-sanitize.js）
+      const img = await sanitizeImageBlob(file);
+      const widthMm = 120;
+      const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+      const heightMm = Math.max(1, widthMm * aspect);
+      await setReferenceImage(null, {
+        dataUrl: img.dataUrl,
+        widthMm,
+        heightMm,
+        opacity: parseFloat(opacityInput?.value) || 0.45,
+      });
+      updateReferenceImagePanel();
+    } catch (e) {
+      alert(t("image.sanitize.failed", { message: e.message }));
+    } finally {
+      fileInput.value = "";
+    }
   });
 
   opacityInput?.addEventListener("input", () => {
@@ -2929,6 +2929,7 @@ function showProjectActionsMenu() {
         <button type="button" class="pl-btn-close" aria-label="${t("startup.cancel")}">✕</button>
       </div>
       <div class="project-menu-sections">
+        ${typeof cloudSyncMenuSectionHtml === "function" ? cloudSyncMenuSectionHtml() : ""}
         <section class="project-menu-section project-menu-section-settings" id="pma-tools-section" hidden>
           <h3>${t("projectMenu.section.tools")}</h3>
           <div class="project-menu-settings-slot" id="pma-tools-slot"></div>
@@ -3030,6 +3031,7 @@ function showProjectActionsMenu() {
     overlay.remove();
   };
   overlay.querySelector(".pl-btn-close").addEventListener("click", close);
+  if (typeof bindCloudSyncMenuSection === "function") bindCloudSyncMenuSection(overlay, close);
   overlay.addEventListener("click", (event) => {
     if (event.target === overlay) close();
   });

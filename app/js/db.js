@@ -148,7 +148,9 @@ async function dbCountProjects() {
   });
 }
 
-async function dbDeleteProject(id) {
+// fromSync: 同期処理が「他の端末で削除された」ものを消すとき（クラウドへは伝えない）
+async function dbDeleteProject(id, { fromSync = false } = {}) {
+  if (!fromSync && typeof cloudSyncNoteDeleted === "function") cloudSyncNoteDeleted(id);
   const db = await _openDB();
   await new Promise((resolve, reject) => {
     const tx = db.transaction(_STORE, "readwrite");

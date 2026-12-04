@@ -345,131 +345,28 @@ async function importSvgFromFile() {
   });
 }
 
+// 画像配置: 中身を判定して安全に作り直した画像を返す（js/image-sanitize.js）
 async function importImageFromFile() {
-  const IMAGE_COMPRESSION = {
-    maxDimension: 1600,
-    mimeType: "image/webp",
-    quality: 0.82,
+  const finish = async (blob, name) => {
+    const clean = await sanitizeImageBlob(blob);
+    return { ...clean, name };
   };
-
-  function dataUrlMime(dataUrl) {
-    const match = /^data:([^;,]+)[;,]/.exec(String(dataUrl || ""));
-    return match?.[1]?.toLowerCase() || "";
-  }
-
-  function dataUrlBytes(dataUrl) {
-    const str = String(dataUrl || "");
-    const comma = str.indexOf(",");
-    if (comma === -1) return str.length;
-    const header = str.slice(0, comma);
-    const body = str.slice(comma + 1);
-    if (/;base64/i.test(header)) {
-      const padding = body.endsWith("==") ? 2 : body.endsWith("=") ? 1 : 0;
-      return Math.max(0, Math.floor((body.length * 3) / 4) - padding);
-    }
-    try {
-      return new TextEncoder().encode(decodeURIComponent(body)).length;
-    } catch {
-      return body.length;
-    }
-  }
-
-  function maybeCompressImageDataUrl(dataUrl, img) {
-    const originalBytes = dataUrlBytes(dataUrl);
-    const mime = dataUrlMime(dataUrl);
-    if (mime === "image/svg+xml") {
-      return {
-        dataUrl,
-        originalBytes,
-        storageBytes: originalBytes,
-        compressed: false,
-      };
-    }
-
-    const naturalWidth = img.naturalWidth || img.width || 1;
-    const naturalHeight = img.naturalHeight || img.height || 1;
-    const maxSide = Math.max(naturalWidth, naturalHeight);
-    const scale =
-      maxSide > IMAGE_COMPRESSION.maxDimension
-        ? IMAGE_COMPRESSION.maxDimension / maxSide
-        : 1;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(naturalHeight * scale));
-    const ctx = canvas.getContext("2d", { alpha: true });
-    if (!ctx) {
-      return {
-        dataUrl,
-        originalBytes,
-        storageBytes: originalBytes,
-        compressed: false,
-      };
-    }
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-    let compressedUrl = canvas.toDataURL(
-      IMAGE_COMPRESSION.mimeType,
-      IMAGE_COMPRESSION.quality,
-    );
-    if (!compressedUrl.startsWith(`data:${IMAGE_COMPRESSION.mimeType}`)) {
-      compressedUrl = canvas.toDataURL("image/jpeg", IMAGE_COMPRESSION.quality);
-    }
-    const storageBytes = dataUrlBytes(compressedUrl);
-    if (storageBytes >= originalBytes) {
-      return {
-        dataUrl,
-        originalBytes,
-        storageBytes: originalBytes,
-        compressed: false,
-      };
-    }
-    return {
-      dataUrl: compressedUrl,
-      originalBytes,
-      storageBytes,
-      compressed: true,
-    };
-  }
-
-  const loadImageMeta = (dataUrl, info = {}) =>
-    new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => {
-        const stored = maybeCompressImageDataUrl(dataUrl, img);
-        resolve({
-          dataUrl: stored.dataUrl,
-          name: info.name,
-          naturalWidth: img.naturalWidth || img.width || 1,
-          naturalHeight: img.naturalHeight || img.height || 1,
-          originalBytes: stored.originalBytes,
-          storageBytes: stored.storageBytes,
-          compressed: stored.compressed,
-        });
-      };
-      img.onerror = () => reject(new Error("Image load failed"));
-      img.src = dataUrl;
-    });
 
   if (window.electronAPI?.openImageFile) {
     const result = await window.electronAPI.openImageFile();
     if (!result) throw new Error("No file");
-    return loadImageMeta(result.dataUrl, result);
+    const clean = await sanitizeImageDataUrl(result.dataUrl);
+    return { ...clean, name: result.name };
   }
 
   return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/png,image/jpeg,image/webp,image/svg+xml";
+    input.accept = "image/*";
     input.onchange = () => {
       const file = input.files[0];
       if (!file) return reject(new Error("No file"));
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = reader.result;
-        loadImageMeta(dataUrl, { name: file.name }).then(resolve, reject);
-      };
-      reader.onerror = () => reject(reader.error || new Error("Read failed"));
-      reader.readAsDataURL(file);
+      finish(file, file.name).then(resolve, reject);
     };
     input.click();
   });

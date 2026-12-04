@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#1a1a1a" />
+    <title>Millrect — Account</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="account.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/app/">MILLRECT</a>
+      <a class="back" href="/app/" data-i18n="backToApp">アプリに戻る</a>
+    </header>
+    <main id="main" aria-live="polite">
+      <p class="muted" data-i18n="loading">読み込み中…</p>
+    </main>
+    <script src="/app/js/account-client.js"></script>
+    <script src="account.js"></script>
+  </body>
+</html>

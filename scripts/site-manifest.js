@@ -43,6 +43,9 @@ module.exports = {
     { from: "site/images", to: "site/images" },
     { from: "site/fonts", to: "site/fonts" },
 
+    // 会員ページ（/account/）— worker/src/index.ts が配信
+    { from: "site/account", to: "account" },
+
     // Landing pages → canonical URLs
     { from: "site/index.html", to: "index.html" }, // /
     { from: "site/en/index.html", to: "en/index.html" }, // /en/
