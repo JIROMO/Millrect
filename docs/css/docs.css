@@ -1457,6 +1457,11 @@ pre code {
   color: var(--docs-accent);
 }
 
+.docs-footer-links .docs-footer-sponsor {
+  color: #db2777;
+  font-weight: 600;
+}
+
 .docs-content kbd {
   display: inline-block;
   padding: 0.15rem 0.45rem;

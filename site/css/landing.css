@@ -414,6 +414,15 @@ img {
   color: var(--text-2);
 }
 
+.footer-links .footer-sponsor {
+  color: #db2777;
+  font-weight: 600;
+}
+
+.footer-links .footer-sponsor:hover {
+  color: #be185d;
+}
+
 @media (max-width: 900px) {
   .hero-grid,
   .feature-grid {

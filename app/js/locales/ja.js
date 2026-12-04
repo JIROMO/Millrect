@@ -232,6 +232,8 @@
     "projectMenu.section.tools": "ツール",
     "projectMenu.section.settings": "設定",
     "feedback.menu": "Feedback",
+    "projectMenu.sponsor": "Millrect を支援する",
+    "projectMenu.sponsorNote": "無料・ログイン不要のまま開発を続けるため、GitHub Sponsors で支援を受け付けています。",
     "feedback.title": "Feedback",
     "feedback.description": "ご意見や不具合の報告を送信できます。",
     "feedback.placeholder": "メッセージを入力してください",

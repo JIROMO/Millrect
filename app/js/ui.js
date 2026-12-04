@@ -2970,6 +2970,13 @@ function showProjectActionsMenu() {
           <h3>${t("projectMenu.section.settings")}</h3>
           <div class="project-menu-settings-slot" id="pma-settings-slot"></div>
         </section>
+        <section class="project-menu-section project-menu-section-sponsor">
+          <a class="project-menu-item project-menu-item-sponsor" href="https://github.com/sponsors/JIROMO" target="_blank" rel="noopener noreferrer">
+            <span class="project-menu-item-main"><i data-lucide="heart"></i><span>${t("projectMenu.sponsor")}</span></span>
+            <i data-lucide="external-link" class="project-menu-item-ext"></i>
+          </a>
+          <p class="project-menu-sponsor-note">${t("projectMenu.sponsorNote")}</p>
+        </section>
       </div>
     </div>
   `;
