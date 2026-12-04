@@ -387,7 +387,7 @@ function renderBezierOverlay() {
 
   const scale = page.scale;
   const zoom = getState().zoom;
-  const hs = 4.5 / zoom;
+  const hs = (4.5 * touchUiScale()) / zoom;
   const vsw = 0.5 / zoom;
   const blue = "#2563eb";
   const sw = LINE_WIDTHS.medium / zoom;
@@ -656,9 +656,9 @@ function renderBezierOverlay() {
 // ── Edit mode handles ─────────────────────────────────────────
 function renderBezierEditHandles(shape, page, zoom, g) {
   const scale = page.scale;
-  const hs = 5 / zoom,
+  const hs = (5 * touchUiScale()) / zoom,
     vsw = 0.5 / zoom,
-    hr = 3.5 / zoom;
+    hr = (3.5 * touchUiScale()) / zoom;
 
   for (let ni = 0; ni < shape.nodes.length; ni++) {
     const n = shape.nodes[ni];

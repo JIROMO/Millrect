@@ -435,6 +435,24 @@ function defaultState() {
   };
 }
 
+// ── タッチ UI（指操作中はハンドル・スナップ範囲を拡大） ──────────
+// touch-input.js が最後に使われたポインター種別で切り替える。マウスに戻れば元の大きさ。
+let _touchUi = false;
+function isTouchUi() {
+  return _touchUi;
+}
+function setTouchUi(on) {
+  on = !!on;
+  if (on === _touchUi) return;
+  _touchUi = on;
+  document.documentElement.classList.toggle("touch-ui", on);
+  if (typeof render === "function") render();
+}
+// 画面上の固定サイズ（ハンドル・スナップ閾値など）に掛ける倍率
+function touchUiScale() {
+  return _touchUi ? 2 : 1;
+}
+
 // ── Units (1 mm = 10 real units) ─────────────────────────────
 const REAL_PER_MM = 10;
 function realToMM(v) {

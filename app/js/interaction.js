@@ -219,7 +219,7 @@ function getSnapped(sx, sy, opts = {}) {
       const guides =
         typeof getViewSnapGuides === "function" ? getViewSnapGuides() : null;
       // threshold は paper 座標系（screen px = paper × zoom）
-      const threshold = SNAP_SCREEN_PX / (state.zoom || 1);
+      const threshold = (SNAP_SCREEN_PX * touchUiScale()) / (state.zoom || 1);
       const snap = snapToShapes(pt, shapes, page.scale, threshold, guides, {
         excludeIds: opts.excludeIds,
         // 寸法はグループ外接枠ではなく、子図形の実際の端点・中心へ吸着させる。

@@ -612,6 +612,7 @@ function _selectionSig(page, selIds, zoom) {
     items.join(";"),
     typeof _bezierEditId !== "undefined" ? _bezierEditId || "" : "",
     typeof _vertexEditId !== "undefined" ? _vertexEditId || "" : "",
+    touchUiScale(), // タッチ⇄マウス切替でハンドルの大きさが変わる
   ].join("|");
 }
 
@@ -1164,7 +1165,7 @@ function renderReferenceImageEditOverlay(page, zoom) {
   if (!img?.dataUrl) return;
   const scale = page.scale || { numerator: 1, denominator: 1 };
   const sw = 0.35 / zoom;
-  const hs = 5.5 / zoom;
+  const hs = (5.5 * touchUiScale()) / zoom;
   const x = realToPaper(img.x, scale);
   const y = realToPaper(img.y, scale);
   const w = realToPaperDist(img.width, scale);
@@ -2799,7 +2800,7 @@ function renderSelectionHandles(selIds, page, zoom) {
     style: "user-select:none;-webkit-user-select:none",
   });
   const sw = 1 / zoom,
-    hs = 8 / zoom;
+    hs = (8 * touchUiScale()) / zoom;
   const selected = selIds.map(id => findShapeById(id)?.shape).filter(Boolean);
   for (const shape of selected) appendShapeSelectionOutline(g, shape, page, zoom);
   if (selected.length > 1) {
@@ -2950,7 +2951,7 @@ function renderSelectionHandles(selIds, page, zoom) {
     }
 
     if (_vertexEditId === id && shape.type === "path") {
-      const vr = 4 / zoom,
+      const vr = (4 * touchUiScale()) / zoom,
         vsw = 0.5 / zoom;
       for (const [pi, polygon] of shape.contours.entries()) {
         for (const [ri, ring] of polygon.entries()) {

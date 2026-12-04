@@ -175,7 +175,7 @@ function _refImageHandleLayout(img, scale, zoom) {
   const h = realToPaperDist(img.height, scale);
   const cx = x + w / 2;
   const cy = y + h / 2;
-  const hs = 5.5 / (zoom || 1);
+  const hs = (5.5 * touchUiScale()) / (zoom || 1);
   const pts = [
     [0, x, y],
     [1, cx, y],

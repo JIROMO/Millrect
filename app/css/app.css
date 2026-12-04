@@ -545,6 +545,12 @@ html.is-desktop #boot-loading {
 }
 
 /* Canvas — full workspace */
+/* タッチ端末: ダブルタップでのページ拡大を止める（キャンバスは touch-action:none で別処理） */
+html,
+body {
+  touch-action: manipulation;
+}
+
 #canvas-area {
   position: absolute;
   inset: 0;
