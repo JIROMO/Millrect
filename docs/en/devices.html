@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-0JMRZXG11T"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-0JMRZXG11T');
+    </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobile &amp; Sync — Millrect Documentation</title>
+  <meta name="description" content="Draw with fingers and pens on phones and tablets, sign in optionally to sync projects across devices, choose where each project is stored, and manage your account.">
+  <meta name="robots" content="index, follow" />
+  <script src="../js/docs-seo.js"></script>
+  <link rel="stylesheet" href="../css/docs.css">
+</head>
+<body data-page="devices">
+  <header class="docs-header">
+    <div class="docs-header-inner">
+      <a class="docs-logo" href="./">
+        <img class="docs-logo-img" src="../../site/images/logo.svg" alt="Millrect" width="774" height="109">
+      </a>
+      <div class="docs-header-actions">
+        <button class="docs-menu-toggle" id="docs-menu-toggle" type="button" aria-label="Menu">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" id="docs-sidebar"></aside>
+
+    <article class="docs-content">
+      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+        <a href="./">Documentation</a> / Mobile &amp; Sync
+      </nav>
+      <h1>Mobile &amp; Sync</h1>
+      <p class="docs-lead">
+        You can draw with your fingers or a pen on phones and tablets.
+        Sign in to sync the projects you choose across your devices. Signing in is optional; every feature works without it.
+      </p>
+
+      <h2 id="touch">Fingers and pens</h2>
+      <p>On touch screens and with a pen, mouse actions map as follows.</p>
+      <table>
+        <thead><tr><th>Gesture</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td>One-finger drag</td><td>Same as a mouse drag (draw, move, box select)</td></tr>
+          <tr><td>Tap</td><td>Click (select, add a point)</td></tr>
+          <tr><td>Double-tap</td><td>Double-click (edit text, edit a path)</td></tr>
+          <tr><td>Two-finger drag</td><td>Pan the canvas</td></tr>
+          <tr><td>Pinch</td><td>Zoom around your fingers</td></tr>
+        </tbody>
+      </table>
+      <p>While you use your fingers, selection handles and the snap radius get larger so points are easier to grab.</p>
+
+      <h2 id="mobile">Phone layout</h2>
+      <p>
+        On narrow screens the canvas fills the width, and the drawing tools and panels move to a bar at the bottom.
+        Properties, Layers and Pages open the right-panel contents as a sheet from the bottom.
+      </p>
+      <table>
+        <thead><tr><th>Button</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td>Shift / Option</td><td>Active while held. A short tap keeps it on until the next action</td></tr>
+          <tr><td>Cursor</td><td>Moves an on-screen cursor with your finger, like a trackpad. Tap to click, hold then drag, two-finger tap for the context menu</td></tr>
+          <tr><td>Keys</td><td>Shows a row of Copy, Paste, Duplicate, Select all, Delete, Esc and Enter buttons</td></tr>
+        </tbody>
+      </table>
+      <p>The ☰ menu holds the tools and settings that don't fit on screen.</p>
+
+      <h2 id="sync">Sign in and sync</h2>
+      <p>Choose Sign in / Sign up under Account in the ☰ menu. There is no password.</p>
+      <ul>
+        <li><strong>Email code</strong> — enter your email address and a 6-digit code arrives from <code>noreply@millrect.com</code>. The first time, this also creates your account</li>
+        <li><strong>Passkey</strong> — register one after signing in, and from then on sign in with Face ID, Touch ID or your device unlock</li>
+      </ul>
+      <p>
+        Projects saved to the cloud sync automatically between devices you are signed in on.
+        Syncing runs a few seconds after you edit, when you come back to the app, and when you go back online.
+        If a project you have open is updated on another device, the open view updates too.
+      </p>
+      <div class="docs-callout docs-callout-note">
+        <strong>Edited on both devices</strong>
+        <p>If the same project is edited on two devices before they sync, the newer one keeps the original name and the other becomes a separate project marked “(conflicted copy)”. Neither edit is lost.</p>
+      </div>
+
+      <h2 id="storage">Choose where to save</h2>
+      <p>
+        Each project is either “Browser only” or “Cloud”.
+        Either way, your work is first autosaved in this browser. Only cloud projects are also saved on the server and reach your other devices.
+      </p>
+      <table>
+        <thead><tr><th>Where</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td>Project list</td><td>Check or uncheck Cloud on each project, without opening it</td></tr>
+          <tr><td>New project</td><td>Choose with “Save to the cloud” in the form</td></tr>
+          <tr><td>☰ menu</td><td>Switch the open project. “Save new projects to the cloud” sets the default for new projects</td></tr>
+        </tbody>
+      </table>
+      <p>Unchecking Cloud removes the project from the server; the copy in this browser stays.</p>
+
+      <h2 id="account">Account page</h2>
+      <p>Open it from Account page in the ☰ menu, or at <a href="/account/">/account/</a>.</p>
+      <ul>
+        <li>Change your email address (confirmed with a code sent to the new address)</li>
+        <li>Add or remove passkeys</li>
+        <li>See your cloud storage use</li>
+        <li>Export your data (all cloud projects as one JSON file)</li>
+        <li>Delete your account (removes your cloud data and account; projects in your browser stay)</li>
+      </ul>
+
+      <h2 id="images">Importing images</h2>
+      <p>
+        Reference images and canvas images are checked and redrawn when you import them, then shrunk to at most 2560 px on the long edge and 2 MB.
+        Files that are not images, and broken images, can't be imported. SVG files are converted to raster images.
+      </p>
+    </article>
+  </div>
+
+  <footer class="docs-footer">
+    <div class="docs-footer-inner">
+      <span>Millrect Documentation</span>
+      <div class="docs-footer-links">
+        <a class="docs-footer-sponsor" href="https://github.com/sponsors/JIROMO" target="_blank" rel="noopener noreferrer">♥ Sponsor</a>
+        <a href="export.html">← Save &amp; Export</a>
+        <a href="shortcuts.html">Next: Shortcuts →</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../../packages/help-index.js"></script>
+  <script src="../js/docs-search.js"></script>
+  <script src="../js/docs-nav.js"></script>
+    <script src="../js/docs.js"></script>
+</body>
+</html>

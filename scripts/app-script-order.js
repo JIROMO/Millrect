@@ -75,6 +75,7 @@ module.exports = [
   "js/tabs.js",
   "js/account-client.js",
   "js/cloud-sync.js",
+  "js/whats-new.js",
   "js/app-mode.js",
   "js/design-mode.js",
   "js/webmcp.js",

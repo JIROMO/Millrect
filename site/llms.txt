@@ -10,7 +10,9 @@
 - Source code: https://github.com/JIROMO/Millrect
 - License: MIT: https://github.com/JIROMO/Millrect/blob/main/LICENSE
 - Maintainer: JIROMO
-- Cost: Free; no account or login is required to start using the web app
+- Cost: Free; no account or login is required to use the web app
+- Accounts: Optional sign-in (email code or passkey) syncs chosen projects across devices; projects can stay browser-only
+- Devices: Desktop browsers, phones and tablets (touch and pen input)
 - Installation: Not required for the web app
 - Primary workflow: Draw closed outlines in 2D pages such as top, front, and side views; Millrect derives a 3D preview from their multiview intersection
 - Editing focus: 2D drawings are the source of truth; 3D is derived and can be regenerated

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-0JMRZXG11T"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-0JMRZXG11T');
+    </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>スマホと同期 — Millrect ドキュメント</title>
+  <meta name="description" content="スマホやタブレットでの指・ペン操作、任意のログインによる他の端末との同期、プロジェクトごとの保存先、会員ページについて。">
+  <meta name="robots" content="index, follow" />
+  <script src="js/docs-seo.js"></script>
+  <link rel="stylesheet" href="css/docs.css">
+</head>
+<body data-page="devices">
+  <header class="docs-header">
+    <div class="docs-header-inner">
+      <a class="docs-logo" href="./">
+        <img class="docs-logo-img" src="../site/images/logo.svg" alt="Millrect" width="774" height="109">
+      </a>
+      <div class="docs-header-actions">
+        <button class="docs-menu-toggle" id="docs-menu-toggle" type="button" aria-label="メニュー">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-sidebar" id="docs-sidebar"></aside>
+
+    <article class="docs-content">
+      <nav class="docs-breadcrumb"><a href="./">ドキュメント</a> / スマホと同期</nav>
+      <h1>スマホと同期</h1>
+      <p class="docs-lead">
+        スマホやタブレットでも、指やペンで作図できます。
+        ログインすると、選んだプロジェクトを他の端末と同期できます。ログインしなくても、これまでどおりすべての機能を使えます。
+      </p>
+
+      <h2 id="touch">指・ペンで操作する</h2>
+      <p>タッチ画面とペンでは、マウスの操作が次のように置き換わります。</p>
+      <table>
+        <thead><tr><th>操作</th><th>働き</th></tr></thead>
+        <tbody>
+          <tr><td>1 本指でドラッグ</td><td>マウスのドラッグと同じ（図形を描く・動かす・範囲選択）</td></tr>
+          <tr><td>タップ</td><td>クリック（選択・点の追加）</td></tr>
+          <tr><td>ダブルタップ</td><td>ダブルクリック（テキスト編集・パスの編集など）</td></tr>
+          <tr><td>2 本指でドラッグ</td><td>画面の移動（パン）</td></tr>
+          <tr><td>2 本指でつまむ・広げる</td><td>指の位置を中心に拡大・縮小</td></tr>
+        </tbody>
+      </table>
+      <p>指で操作している間は、選択ハンドルとスナップの範囲が大きくなり、狙った点をつかみやすくなります。</p>
+
+      <h2 id="mobile">スマホの画面</h2>
+      <p>
+        幅の狭い画面では、キャンバスが全幅に広がり、作図ツールとパネルは画面下のバーにまとまります。
+        「属性」「レイヤー」「ページ」を押すと、右パネルの内容が下からシートで開きます。
+      </p>
+      <table>
+        <thead><tr><th>ボタン</th><th>働き</th></tr></thead>
+        <tbody>
+          <tr><td>Shift / Option</td><td>押している間だけ有効。短くタップすると、次の操作まで有効のままになります</td></tr>
+          <tr><td>カーソル</td><td>トラックパッドのように、指の動きで画面上のカーソルを動かします。タップでクリック、長押ししてからドラッグ、2 本指タップで右クリックメニュー</td></tr>
+          <tr><td>キー</td><td>コピー・貼付・複製・全選択・削除・Esc・Enter のボタン列を表示します</td></tr>
+        </tbody>
+      </table>
+      <p>☰ メニューには、画面に入りきらないツールと設定がまとまっています。</p>
+
+      <h2 id="sync">ログインして同期する</h2>
+      <p>
+        ☰ メニューの「アカウント」欄から「ログイン / 会員登録」を選びます。パスワードはありません。
+      </p>
+      <ul>
+        <li><strong>メールの確認コード</strong> — メールアドレスを入力すると、<code>noreply@millrect.com</code> から 6 桁のコードが届きます。初めての場合はそのまま会員登録になります</li>
+        <li><strong>パスキー</strong> — 一度ログインしたあとに登録すると、次からは Face ID・Touch ID・端末のロック解除だけでログインできます</li>
+      </ul>
+      <p>
+        ログインした端末同士では、クラウドに保存したプロジェクトが自動で同期されます。
+        同期は編集の数秒後と、アプリに戻ったとき、オンラインに戻ったときに行われます。
+        別の端末で開いているプロジェクトが更新されると、開いたままの画面にも反映されます。
+      </p>
+      <div class="docs-callout docs-callout-note">
+        <strong>両方の端末で編集した場合</strong>
+        <p>同期の前に 2 つの端末で同じプロジェクトを編集すると、新しいほうが元の名前で残り、もう一方は「（競合コピー）」として別のプロジェクトになります。どちらの編集も失われません。</p>
+      </div>
+
+      <h2 id="storage">保存先を選ぶ</h2>
+      <p>
+        プロジェクトごとに、保存先を「ブラウザのみ」か「クラウド」から選べます。
+        どちらの場合も、作業内容はまずこのブラウザに自動保存されます。「クラウド」にしたものだけが、サーバーにも保存され他の端末へ届きます。
+      </p>
+      <table>
+        <thead><tr><th>場所</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>プロジェクト一覧</td><td>各プロジェクトの「クラウド」にチェックを入れる・外す。開かずに切り替えられます</td></tr>
+          <tr><td>新規プロジェクト</td><td>作成フォームの「クラウドに保存」で選ぶ</td></tr>
+          <tr><td>☰ メニュー</td><td>開いているプロジェクトの保存先を切り替える。「新しいプロジェクトをクラウドに保存」で新規作成時の初期値を変更</td></tr>
+        </tbody>
+      </table>
+      <p>「クラウド」のチェックを外すと、サーバーからは削除されますが、このブラウザのデータはそのまま残ります。</p>
+
+      <h2 id="account">会員ページ</h2>
+      <p>☰ メニューの「会員ページ」、または <a href="/account/">/account/</a> から開きます。</p>
+      <ul>
+        <li>メールアドレスの変更（新しいアドレスに届くコードで確認します）</li>
+        <li>パスキーの追加・削除</li>
+        <li>クラウドの使用量の確認</li>
+        <li>データの書き出し（クラウドのプロジェクトをまとめて JSON で保存）</li>
+        <li>退会（クラウドのデータとアカウントを削除。ブラウザ内のプロジェクトは残ります）</li>
+      </ul>
+
+      <h2 id="images">画像の取り込み</h2>
+      <p>
+        参照画像とキャンバス画像は、取り込むときに中身を確かめてから描き直し、長辺 2560px・2MB 以内に縮めて保存します。
+        画像ではないファイルや壊れた画像は取り込めません。SVG は画像（ラスター）に変換して取り込みます。
+      </p>
+    </article>
+  </div>
+
+  <footer class="docs-footer">
+    <div class="docs-footer-inner">
+      <span>Millrect ドキュメント</span>
+      <div class="docs-footer-links">
+        <a class="docs-footer-sponsor" href="https://github.com/sponsors/JIROMO" target="_blank" rel="noopener noreferrer">♥ スポンサーになる</a>
+        <a href="export.html">← 保存と出力</a>
+        <a href="shortcuts.html">次: ショートカット →</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../packages/help-index.js"></script>
+  <script src="js/docs-search.js"></script>
+  <script src="js/docs-nav.js"></script>
+    <script src="js/docs.js"></script>
+</body>
+</html>

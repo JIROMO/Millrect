@@ -3111,7 +3111,8 @@ button.ctx-item {
 #startup-overlay,
 #project-actions-overlay,
 #feedback-overlay,
-#account-overlay {
+#account-overlay,
+#whats-new-overlay {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.7);
@@ -3122,9 +3123,10 @@ button.ctx-item {
   padding: 20px 0;
   z-index: 9999;
 }
-#feedback-overlay, #account-overlay { align-items: center; }
+#feedback-overlay, #account-overlay, #whats-new-overlay { align-items: center; }
 #feedback-dialog,
-#account-dialog {
+#account-dialog,
+#whats-new-dialog {
   position: relative;
   width: min(520px, calc(100vw - 32px));
   background: var(--surface-1, #1e1e1e);
@@ -5126,4 +5128,21 @@ html.trackpad-mode #virtual-cursor {
 .pl-cloud-row svg {
   width: 15px;
   height: 15px;
+}
+
+/* ── 新機能のお知らせ（js/whats-new.js） ───────────────────── */
+#whats-new-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; box-sizing: border-box; }
+#whats-new-dialog .pl-header { margin-bottom: 8px; }
+.whats-new-list { list-style: none; margin: 18px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.whats-new-list li { display: flex; gap: 14px; align-items: flex-start; }
+.whats-new-icon { flex: none; width: 36px; height: 36px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.whats-new-icon svg { width: 18px; height: 18px; }
+.whats-new-list h3 { margin: 2px 0 4px; font-size: 14px; font-weight: 600; color: var(--text); }
+.whats-new-list p { margin: 0 0 4px; font-size: 12.5px; line-height: 1.6; color: var(--text-2, var(--text)); }
+.whats-new-list a { font-size: 12px; color: var(--accent); text-decoration: none; }
+.whats-new-list a:hover { text-decoration: underline; }
+@media (max-width: 480px) {
+  #whats-new-dialog { padding: 20px 18px 16px; }
+  #whats-new-dialog .feedback-actions { flex-direction: column-reverse; }
+  #whats-new-dialog .feedback-actions > * { width: 100%; }
 }
