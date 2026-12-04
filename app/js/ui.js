@@ -3003,9 +3003,13 @@ function showProjectActionsMenu() {
           : document.getElementById("tools-float"),
         slot: toolsSlot,
       },
+    ]
+      // スマホではツール列が既に画面下のバーにあるので、メニューへは移さない
+      .filter((m) => !m.el?.closest?.("#mobile-bar"))
+      .concat([
       { el: document.getElementById("toolbar-locale"), slot: settingsSlot },
       { el: document.getElementById("project-name"), slot: settingsSlot },
-    ].filter((m) => m.el && m.slot);
+    ]).filter((m) => m.el && m.slot);
     if (moves.length) {
       movedNodes = moves.map(({ el, slot }) => {
         const anchor = document.createComment("toolbar-node-anchor");

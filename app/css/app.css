@@ -3187,6 +3187,7 @@ button.ctx-item {
   min-height: 0;
   padding: 8px 12px 12px;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-color: #666 transparent;
   scrollbar-width: thin;
@@ -3237,6 +3238,13 @@ button.ctx-item {
 .project-menu-settings-slot #tools-float {
   flex-wrap: wrap;
   overflow: visible;
+  min-width: 0;
+  max-width: 100%;
+}
+/* ボタンが実際に並ぶのは内側の #tool-panel。ここも折り返さないとメニューが横にはみ出す */
+.project-menu-settings-slot #tool-panel {
+  flex-wrap: wrap;
+  min-width: 0;
 }
 /* 2D/3D切替の背景ピルは列コンテナの stretch で 100% 幅に伸びてしまうので、
    中身の幅に留める（トップバー上と同じ見た目にする） */
@@ -5017,13 +5025,19 @@ button.toolbar-mode-btn[aria-pressed="true"]:hover {
   /* 矢印の先端（2,2）をカーソル座標に合わせる */
   margin: -2px 0 0 -3px;
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45));
-  transition: scale 0.08s;
 }
 html.trackpad-mode #virtual-cursor {
   display: block;
 }
-#virtual-cursor.pressed {
-  scale: 0.85;
+/* 押下中の縮小は矢印の図形だけにかける。外側（位置の transform を持つ要素）に
+   scale を付けると translate ごと縮んで、カーソルが画面左上へ寄って見える */
+#virtual-cursor svg {
+  display: block;
+  transform-origin: 3px 2px; /* 矢印の先端 */
+  transition: transform 0.08s;
+}
+#virtual-cursor.pressed svg {
+  transform: scale(0.85);
 }
 #virtual-cursor.pressed path {
   fill: #93c5fd;

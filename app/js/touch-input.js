@@ -99,12 +99,19 @@
     const [a, b] = pts;
     const st = getState();
     const r = svg()?.getBoundingClientRect() || { left: 0, top: 0 };
+    const mid0 = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
     gesture = {
-      mid0: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top },
+      mid0,
+      // 拡大縮小の中心。トラックパッドモードは Mac と同じくカーソル位置、通常は2本指の中点
+      anchor0:
+        tp.on && tp.cursor
+          ? { x: tp.cursor.x - r.left, y: tp.cursor.y - r.top }
+          : { ...mid0 },
       dist0: Math.hypot(a.x - b.x, a.y - b.y) || 1,
       zoom0: st.zoom,
       panX0: st.panX,
       panY0: st.panY,
+      zooming: false,
     };
     mode = "gesture";
   }
@@ -118,14 +125,20 @@
     const r = svg()?.getBoundingClientRect() || { left: 0, top: 0 };
     const mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
     const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-    const nz = Math.max(0.2, Math.min(50, gesture.zoom0 * (dist / gesture.dist0)));
-    // 開始時に2本指の中点の下にあった点を、いまの中点の下に保つ
-    const cx = (gesture.mid0.x - gesture.panX0) / gesture.zoom0;
-    const cy = (gesture.mid0.y - gesture.panY0) / gesture.zoom0;
+    // 2本指スクロール中の指の間隔の揺れで倍率がふらつかないよう、4% 変わるまでは
+    // 拡大縮小しない（一度始まったら、そのジェスチャー中はそのまま追従）
+    let ratio = dist / gesture.dist0;
+    if (!gesture.zooming && Math.abs(ratio - 1) < 0.04) ratio = 1;
+    else gesture.zooming = true;
+    const nz = Math.max(0.2, Math.min(50, gesture.zoom0 * ratio));
+    // 開始時に拡大縮小の中心の下にあった点を、中心 + 指の移動量（スクロール）の位置に保つ
+    const g = gesture;
+    const cx = (g.anchor0.x - g.panX0) / g.zoom0;
+    const cy = (g.anchor0.y - g.panY0) / g.zoom0;
     if (Math.abs(nz - st.zoom) > 1e-6) zoomChanged = true;
     st.zoom = nz;
-    st.panX = mid.x - cx * nz;
-    st.panY = mid.y - cy * nz;
+    st.panX = g.anchor0.x + (mid.x - g.mid0.x) - cx * nz;
+    st.panY = g.anchor0.y + (mid.y - g.mid0.y) - cy * nz;
     scheduleViewportFrame();
   }
 
