@@ -208,6 +208,36 @@
 
   window.closeMobileSheet = () => setSheet(null);
 
+  // ── iOS: キーボードで押し上げられた画面を元に戻す ──────────────────
+  // body は overflow:hidden でも、iOS は入力欄にフォーカスするとキーボードを避けるため
+  // 文書全体を上へスクロールする。ログインダイアログのように入力中に要素が閉じると
+  // そのスクロールが残り、ツールバーとタブが画面上端（ステータスバーの下）へ潜ったままになる。
+  // 入力が終わった時点で文書のスクロールを 0 に戻す。
+  const EDITABLE = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
+  function editingNow() {
+    const a = document.activeElement;
+    return !!(a && a !== document.body && a.matches?.(EDITABLE));
+  }
+  function resetDocScroll() {
+    if (editingNow()) return;
+    const se = document.scrollingElement || document.documentElement;
+    if (window.scrollX || window.scrollY || se.scrollTop || document.body.scrollTop) {
+      window.scrollTo(0, 0);
+      se.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+  }
+  document.addEventListener("focusout", () => {
+    // フォーカス移動先が決まってから判定し、キーボードが閉じるアニメーション後にも念押しする
+    setTimeout(resetDocScroll, 0);
+    setTimeout(resetDocScroll, 350);
+  });
+  window.visualViewport?.addEventListener("resize", () => setTimeout(resetDocScroll, 0));
+  window.addEventListener("pageshow", resetDocScroll);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) resetDocScroll();
+  });
+
   // ツール列やキャンバスは Web Component の connectedCallback で作られるため、
   // DOM 構築後に配線する
   if (document.readyState === "loading") {
